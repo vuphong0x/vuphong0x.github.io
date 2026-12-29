@@ -29,25 +29,25 @@ const config = {
     },
   },
 
-i18n: {
-  defaultLocale: 'vi',
+  i18n: {
+    defaultLocale: 'vi',
     locales: ['vi'],
   },
 
-themes: [
-  [
-    '@easyops-cn/docusaurus-search-local',
-    /** @type {import("@easyops-cn/docusaurus-search-local").PluginOptions} */
-    ({
-      hashed: true,
-      language: ['en', 'vi'],
-      highlightSearchTermsOnTargetPage: true,
-      explicitSearchResultPath: true,
-      docsRouteBasePath: '/',
-      indexBlog: false,
-    }),
+  themes: [
+    [
+      '@easyops-cn/docusaurus-search-local',
+      /** @type {import("@easyops-cn/docusaurus-search-local").PluginOptions} */
+      ({
+        hashed: true,
+        language: ['en', 'vi'],
+        highlightSearchTermsOnTargetPage: true,
+        explicitSearchResultPath: true,
+        docsRouteBasePath: '/',
+        indexBlog: false,
+      }),
+    ],
   ],
-],
 
   presets: [
     [
@@ -70,88 +70,102 @@ themes: [
     ],
   ],
 
-    themeConfig:
-/** @type {import('@docusaurus/preset-classic').ThemeConfig} */
-({
-  image: 'img/docusaurus-social-card.jpg',
-  colorMode: {
-    defaultMode: 'dark',
-    disableSwitch: false,
-    respectPrefersColorScheme: false,
-  },
-  navbar: {
-    title: 'Android Knowledge Hub',
-    logo: {
-      alt: 'Android Knowledge Hub',
-      src: 'img/logo.svg',
-    },
-    items: [
-      {to: '/learn', label: 'Học tập', position: 'left'},
-      {
-        type: 'docSidebar',
-        sidebarId: 'knowledgeSidebar',
-        position: 'left',
-        label: '📚 Tài liệu',
+  themeConfig:
+    /** @type {import('@docusaurus/preset-classic').ThemeConfig} */
+    ({
+      image: 'img/docusaurus-social-card.jpg',
+      colorMode: {
+        defaultMode: 'dark',
+        disableSwitch: false,
+        respectPrefersColorScheme: false,
       },
-      {
-        to: '/interview/senior-android',
-        label: 'Lộ trình Senior',
-        position: 'left',
-      },
-      {
-        to: '/category/interview',
-        label: '💬 Interview',
-        position: 'left',
-      },
-      {
-        to: '/quiz',
-        label: '🎮 Quiz',
-        position: 'left',
-      },
-      {
-        href: 'https://github.com/vuphong0x',
-        label: 'GitHub',
-        position: 'right',
-      },
-    ],
-  },
-  footer: {
-    style: 'dark',
-    links: [
-      {
-        title: 'Knowledge',
+      navbar: {
+        title: 'Android Knowledge Hub',
+        logo: {
+          alt: 'Android Knowledge Hub',
+          src: 'img/logo.svg',
+        },
         items: [
-          { label: 'Getting Started', to: '/' },
-          { label: 'Kotlin', to: '/category/kotlin' },
-          { label: 'Architecture', to: '/category/architecture' },
-        ],
-      },
-      {
-        title: 'Quick Links',
-        items: [
-          { label: 'Interview Questions', to: '/category/interview' },
-          { label: 'Performance', to: '/category/performance' },
-          { label: 'Testing', to: '/category/testing' },
-        ],
-      },
-      {
-        title: 'More',
-        items: [
+          { to: '/learn', label: 'Học tập', position: 'left' },
           {
-            label: 'GitHub',
+            type: 'docSidebar',
+            sidebarId: 'knowledgeSidebar',
+            position: 'left',
+            label: '📚 Tài liệu',
+          },
+          {
+            to: '/interview/senior-android',
+            label: 'Lộ trình Senior',
+            position: 'left',
+          },
+          {
+            to: '/category/interview',
+            label: '💬 Interview',
+            position: 'left',
+          },
+          {
+            to: '/quiz',
+            label: '🎮 Quiz',
+            position: 'left',
+          },
+          {
             href: 'https://github.com/vuphong0x',
+            label: 'GitHub',
+            position: 'right',
           },
         ],
       },
-    ],
-    copyright: `Copyright © ${new Date().getFullYear()} Android Knowledge Hub. Built with PhongVV.`,
-  },
-  prism: {
-    theme: prismThemes.github,
-    darkTheme: prismThemes.dracula,
-    additionalLanguages: ['kotlin', 'groovy', 'java', 'bash', 'diff', 'json'],
-  },
-}),
+      footer: {
+        style: 'dark',
+        links: [
+          {
+            title: 'Tài liệu',
+            items: [
+              { label: 'Bắt đầu', to: '/' },
+              { label: 'Kotlin', to: '/category/kotlin' },
+              { label: 'Architecture', to: '/category/architecture' },
+              { label: 'Security', to: '/security/security-model' },
+            ],
+          },
+          {
+            title: 'Lối tắt',
+            items: [
+              { label: 'Học tập', to: '/learn' },
+              { label: 'Câu hỏi phỏng vấn', to: '/category/interview' },
+              { label: 'Performance', to: '/category/performance' },
+              { label: 'Testing', to: '/category/testing' },
+            ],
+          },
+          {
+            title: 'Khác',
+            items: [
+              { label: 'Luyện Quiz', to: '/quiz' },
+              {
+                label: 'GitHub',
+                href: 'https://github.com/vuphong0x',
+              },
+            ],
+          },
+        ],
+        copyright: `Copyright © ${new Date().getFullYear()} Android Knowledge Hub. Built by PhongVV.`,
+      },
+      prism: {
+        theme: prismThemes.github,
+        darkTheme: prismThemes.dracula,
+        additionalLanguages: [
+          'kotlin',
+          'groovy',
+          'java',
+          'bash',
+          'diff',
+          'json',
+          'sql',
+          'yaml',
+          'toml',
+          'properties',
+        ],
+      },
+    }),
 };
 
 export default config;

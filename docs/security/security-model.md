@@ -34,7 +34,18 @@ Nguồn: [Hardcoded cryptographic secrets](https://developer.android.com/privacy
 
 ## 3. TLS là nền tảng; pinning có chi phí vận hành {#tls}
 
-Dùng HTTPS với certificate và hostname verification hợp lệ. Có thể khai báo network security policy cho domain và tách debug trust khỏi release. Không triển khai trust manager chấp nhận mọi chứng chỉ để “sửa lỗi kết nối”.
+Dùng HTTPS với certificate và hostname verification hợp lệ. Khai báo `network_security_config.xml` để chặn cleartext ở release và tách riêng user CA cho debug (giúp QA dùng Charles/Proxyman mà tuyệt đối không lọt sang bản release), thay vì viết trust manager chấp nhận mọi chứng chỉ:
+
+```xml
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="user" />
+        </trust-anchors>
+    </debug-overrides>
+</network-security-config>
+```
 
 Certificate pinning thu hẹp tập chứng chỉ/key được chấp nhận, đồng thời tạo nguy cơ mất kết nối khi certificate/key được thay mà client chưa cập nhật. Android không khuyến nghị dùng pinning như mặc định cho mọi ứng dụng. Nếu threat model yêu cầu, cần chiến lược backup pin, rotation, rollout, thiết bị chưa update và incident response.
 
@@ -46,9 +57,9 @@ Nguồn: [Network security configuration và pinning](https://developer.android.
 
 Android Keystore quản lý cryptographic keys và có thể áp dụng ràng buộc sử dụng/hardware protection tùy thiết bị. Dữ liệu cần mã hóa được lưu ở storage phù hợp; key dùng để bảo vệ dữ liệu có lifetime, quyền sử dụng và tình huống invalidation riêng.
 
-Thiết kế phải trả lời: restore backup sang thiết bị khác thì key còn dùng được không? User đổi bảo mật thiết bị có làm key mất hiệu lực không? Khi giải mã thất bại, app hướng dẫn đăng nhập lại hay làm mất bản nháp? Dữ liệu đã giải mã trong RAM vẫn cần được quản lý; Keystore không khiến mọi hành vi trong process trở nên đáng tin cậy.
+Thiết kế phải trả lời: restore backup sang thiết bị khác thì key còn dùng được không? Key trong Android Keystore (đặc biệt là hardware-backed) không rời khỏi thiết bị cũ, nên nếu file đã mã hóa bị kéo sang máy mới qua Auto Backup / Device-to-Device transfer thì app sẽ không giải mã được. Với Android 12+ (API 31+), hãy cấu hình `android:dataExtractionRules` (`<cloud-backup>` và `<device-transfer>`) để loại trừ file token/ciphertext cục bộ. Ngoài ra cần tính trường hợp user đổi khóa màn hình làm key bị vô hiệu (invalidated): khi giải mã lỗi, app nên hướng dẫn đăng nhập lại hay xử lý ra sao. Dữ liệu đã giải mã trong RAM vẫn cần được quản lý; Keystore không khiến mọi hành vi trong process trở nên đáng tin cậy.
 
-DataStore/Room không mặc định biến toàn bộ dữ liệu thành dữ liệu mã hóa. Chọn cơ chế lưu theo loại dữ liệu và threat model; kiểm tra trạng thái API/thư viện tại thời điểm tích hợp, không mặc định một tên API “Encrypted…” là lựa chọn lâu dài cho mọi trường hợp.
+DataStore/Room không mặc định mã hóa dữ liệu. Lưu ý `androidx.security:security-crypto` (`EncryptedSharedPreferences`, `EncryptedFile`, `MasterKey`) đã bị Google deprecated từ bản 1.1.0; hướng thay thế hiện tại là dùng trực tiếp Android Keystore kết hợp Google Tink (ví dụ bọc qua custom `Serializer` của DataStore) tùy theo threat model.
 
 Nguồn: [Android Keystore](https://developer.android.com/privacy-and-security/keystore).
 
@@ -56,7 +67,7 @@ Nguồn: [Android Keystore](https://developer.android.com/privacy-and-security/k
 
 Logout là chuyển trạng thái của cả hệ thống: vô hiệu hóa/revoke theo protocol, dừng hoặc cô lập work theo account, xóa cache/credential theo chính sách, và tránh response cũ ghi vào session mới. Chỉ xóa một preference không xử lý request đã bay đi.
 
-Log/crash report chỉ nên chứa dữ liệu đã được phân loại. Không ghi Authorization, refresh token, mật khẩu, nguyên body chứa PII hoặc URL có credential. Redact header chưa đủ nếu body/query/path vẫn mang dữ liệu đó. Theo dõi lỗi bằng mã lỗi, endpoint đã chuẩn hóa và correlation ID không tiết lộ nội dung người dùng.
+Log/crash report chỉ nên chứa dữ liệu đã được phân loại. Không ghi Authorization, refresh token, mật khẩu, nguyên body chứa PII hoặc URL có credential. Redact header chưa đủ nếu body/query/path vẫn mang dữ liệu đó. Theo dõi lỗi bằng mã lỗi, endpoint đã chuẩn hóa và correlation ID không tiết lộ nội dung người dùng. Với các màn hình hiển thị thông tin nhạy cảm (OTP, mã PIN, số dư), cân nhắc bật `WindowManager.LayoutParams.FLAG_SECURE` để OS không chụp ảnh màn hình lưu vào Recent Apps hay lộ khi quay/chia sẻ màn hình.
 
 ## 6. Bài tập review bảo mật
 

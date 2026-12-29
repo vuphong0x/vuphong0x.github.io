@@ -34,7 +34,7 @@ Một reducer không tự biết response nào thuộc query hiện tại. Cần
 
 ## 3. Reducer thuần với request version {#reducer}
 
-Ví dụ dùng List<String> để tập trung vào transition; caller phải truyền snapshot không bị mutate sau khi phát. Khi tích hợp, định nghĩa model item, loading/error UI và policy cache phù hợp.
+Ví dụ dùng `List<String>` để tập trung vào transition; caller phải truyền snapshot không bị mutate sau khi phát. Khi tích hợp, định nghĩa model item, loading/error UI và policy cache phù hợp.
 
 ```kotlin
 sealed interface SearchPhase {
@@ -81,7 +81,7 @@ QueryChanged làm response của request cũ không còn hợp lệ, kể cả t
 
 ## 4. Effect và action ordering {#effects}
 
-State holder serialize các action theo policy được chọn, áp reducer rồi bắt đầu effect ngoài reducer. Khi Submitted được chấp nhận, chụp query/version tương ứng và đưa version đó vào Loaded/Failed sau request. Không đọc `_state.value.query` sau await để đoán request vừa xong thuộc query nào.
+State holder serialize các action theo policy được chọn, áp reducer rồi bắt đầu effect ngoài reducer. Khi `Submitted` được chấp nhận, dùng `updateAndGet { reduce(it, SearchAction.Submitted) }` để chụp **đúng cặp `query`/`version` vừa tạo ra** một cách atomic, rồi truyền `version` đó vào `Loaded`/`Failed` sau khi request xong. Không viết `_state.update { ... }` rồi mới đọc `_state.value.version` ở dòng sau hay sau `await`, vì một action khác có thể đã đổi state ở giữa chừng.
 
 Reducer không gọi network, không đọc clock hệ thống, không log credential và không sinh random ID. Nếu dùng `MutableStateFlow.update`, lambda có thể được đánh giá lại khi concurrent update; pure transition tránh lặp side effect trong lambda đó. StateFlow APIs thread-safe không có nghĩa chuỗi nhiều thao tác đọc/ghi nghiệp vụ đã atomic.
 

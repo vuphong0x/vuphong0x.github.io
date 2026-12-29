@@ -98,18 +98,21 @@ class ProgressStrip @JvmOverloads constructor(
         updateTrack()
         val radius = track.height() / 2f
         canvas.drawRoundRect(track, radius, radius, trackPaint)
-        canvas.drawRoundRect(fill, radius, radius, fillPaint)
+        if (progress > 0f && fill.width() > 0f) {
+            val fillRadius = minOf(radius, fill.width() / 2f)
+            canvas.drawRoundRect(fill, fillRadius, fillRadius, fillPaint)
+        }
     }
 }
 ```
 
-Ví dụ dùng Android `View`, `Canvas`, `Paint`, `RectF`, `Color`, `Context`, `AttributeSet` và `kotlin.math.roundToInt`. Màu hardcode và kích thước mặc định chỉ để tập trung vào pipeline; khi tích hợp phải thay bằng theme/custom attributes phù hợp. Set `progress` trên main thread.
+Ví dụ dùng Android `View`, `Canvas`, `Paint`, `RectF`, `Color`, `Context`, `AttributeSet` và `kotlin.math.roundToInt`. Lưu ý: `@JvmOverloads` với `defStyleAttr: Int = 0` chỉ an toàn khi kế thừa trực tiếp `View`; khi kế thừa widget có style mặc định (`TextView`, `EditText`, `Button`), tránh `@JvmOverloads` với `0` kẻo làm mất style mặc định của lớp cha. Khi đọc custom XML attributes, ưu tiên `context.withStyledAttributes(...)` (AndroidX Core KTX) để không quên gọi `TypedArray.recycle()`. Màu hardcode và kích thước mặc định chỉ để tập trung vào pipeline; set `progress` trên main thread.
 
 `Paint`/`RectF` được tái sử dụng, không tạo mới ở mỗi `onDraw`. Việc cập nhật hình học nhỏ trong draw giúp ví dụ xử lý cả padding đổi mà outer size giữ nguyên; với đường vẽ phức tạp, cache theo data/geometry version và rebuild khi input tương ứng thay đổi.
 
 ## 4. invalidate khác requestLayout {#updates}
 
-Trong ví dụ, progress đổi chỉ làm vùng fill rộng hơn trong kích thước hiện có: `invalidate()` là đủ. Nếu View hiển thị label và label mới làm desired size thay đổi, cần `requestLayout()` để parent đo lại, rồi yêu cầu redraw theo nhu cầu.
+Trong ví dụ, progress đổi chỉ làm vùng fill rộng hơn trong kích thước hiện có: `invalidate()` (từ main thread, hoặc `postInvalidate()` nếu gọi từ background thread) là đủ. Nếu View hiển thị label và label mới làm desired size thay đổi, cần `requestLayout()` để parent đo lại, rồi yêu cầu redraw theo nhu cầu.
 
 Gọi requestLayout liên tục trong animation dù kích thước không đổi có thể tạo công việc measure/layout thừa. Ngược lại, chỉ invalidate khi desired size đã đổi có thể khiến nội dung bị cắt. Chọn theo đầu vào nào thay đổi, không chọn theo thói quen.
 
@@ -119,9 +122,9 @@ Không decode bitmap, gọi network hoặc query database trong draw. Chuẩn b�
 
 Thanh progress read-only nên expose trạng thái/role/range phù hợp để công cụ hỗ trợ hiểu giá trị; nếu nó tương tác như slider, cần cả action thay đổi và thao tác bàn phím, không chỉ `contentDescription`. Với widget tương tác phổ biến, mở rộng widget có sẵn thường giữ được nhiều behavior hơn.
 
-Biểu đồ có nhiều điểm bấm cần cân nhắc virtual accessibility children thay vì một mô tả khổng lồ cho cả biểu đồ. Kiểm tra focus order, font scale, tương phản, TalkBack và cách biểu diễn thông tin ngoài màu sắc. Không cần tạo một AccessibilityService chỉ để View của app hỗ trợ TalkBack.
+Biểu đồ có nhiều điểm bấm cần cân nhắc virtual accessibility children (triển khai qua `ExploreByTouchHelper`) thay vì một mô tả khổng lồ cho cả biểu đồ. Kiểm tra focus order, font scale, tương phản, TalkBack và cách biểu diễn thông tin ngoài màu sắc. Không cần tạo một AccessibilityService chỉ để View của app hỗ trợ TalkBack.
 
-`ProgressStrip` ở trên chỉ minh họa đo/vẽ; chưa cung cấp đầy đủ accessibility, RTL, theme, custom attributes hay state restoration. Nếu owner giữ progress thì View nhận lại khi bind; nếu View tự sở hữu state cần phục hồi, triển khai saved state phù hợp hoặc dùng widget đã có behavior này.
+`ProgressStrip` ở trên chỉ minh họa đo/vẽ; chưa cung cấp đầy đủ accessibility, RTL, theme, custom attributes hay state restoration. Nếu owner giữ progress thì View nhận lại khi bind; nếu View tự sở hữu state cần phục hồi, triển khai `View.BaseSavedState` (lưu ý View bắt buộc phải có `android:id` thì Android mới tự gọi `onSaveInstanceState`).
 
 Nguồn: [Custom views accessibility](https://developer.android.com/guide/topics/ui/accessibility/views/custom-views).
 

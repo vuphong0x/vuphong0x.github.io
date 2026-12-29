@@ -148,6 +148,7 @@ export default [
     relatedDocs: [
       '/interview/senior-android',
       '/interview/android-questions',
+      '/interview/banking-fintech',
       '/interview/reading-guide',
     ],
     quizTopics: ['activity', 'coroutines', 'architecture', 'performance', 'testing'],

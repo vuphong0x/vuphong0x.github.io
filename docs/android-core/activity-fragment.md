@@ -111,11 +111,14 @@ class CustomFragmentFactory(
         }
 }
 
+@AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
-    @Inject lateinit var customFragmentFactory: CustomFragmentFactory
-
     override fun onCreate(savedInstanceState: Bundle?) {
-        supportFragmentManager.fragmentFactory = customFragmentFactory
+        // Phải gán TRƯỚC super.onCreate() để FragmentManager dùng khi khôi phục Fragment.
+        // Với Hilt (@AndroidEntryPoint), field @Inject chỉ được tiêm BÊN TRONG super.onCreate(),
+        // nên cần lấy qua EntryPointAccessors.fromActivity(...) trước đó để tránh UninitializedPropertyAccessException.
+        val entryPoint = EntryPointAccessors.fromActivity(this, FactoryEntryPoint::class.java)
+        supportFragmentManager.fragmentFactory = entryPoint.customFragmentFactory
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
     }

@@ -9,7 +9,11 @@ Một link mở được Activity không chứng minh người gọi được qu
 
 ## 1. Runtime permission là quyết định của người dùng {#permissions}
 
-Chỉ xin quyền khi user thực hiện chức năng cần nó; cân nhắc API hệ thống như photo picker để giảm quyền phải xin. Kiểm tra trạng thái hiện tại mỗi khi cần dùng resource, vì quyền có thể bị thu hồi hoặc có lifetime giới hạn tùy loại quyền/phiên bản.
+Chỉ xin quyền khi user thực hiện chức năng cần nó; ưu tiên API hệ thống như **Photo Picker** để không phải xin quyền đọc bộ nhớ/ảnh. Luôn kiểm tra quyền tại thời điểm thực thi thay vì cache cờ `hasPermission = true`, vì từ Android 11+ người dùng có thể chọn **one-time permission** ("Only this time") và hệ thống tự động thu hồi quyền (*auto-reset*) nếu app lâu không mở.
+
+Các thay đổi quyền đáng chú ý từ Android 13 - 14+:
+- **Android 13 (API 33+):** Bắt buộc xin runtime permission `POST_NOTIFICATIONS` mới hiển thị được thông báo; tách `READ_EXTERNAL_STORAGE` thành `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_AUDIO`.
+- **Android 14 (API 34+):** Hỗ trợ cấp quyền chọn ảnh bán phần (`READ_MEDIA_VISUAL_USER_SELECTED` - "Select photos and videos"), nên app không được mặc định cấp quyền là đọc được cả thư viện.
 
 ```text
 User chọn chức năng
@@ -28,13 +32,18 @@ Nguồn: [Request runtime permissions](https://developer.android.com/training/pe
 
 Không export component nếu không có use case bên ngoài. Với component cần export, validate action, scheme/host/path, kiểu dữ liệu, kích thước input và điều kiện đăng nhập/authorization. Không tin extras chỉ vì chúng có tên do app định nghĩa.
 
-Ví dụ deep link `/document/123`: parser lấy document ID hợp lệ, repository/backend kiểm tra account có quyền đọc 123, UI xử lý not-found/forbidden. Không nhận một extra `isAdmin=true` rồi mở quyền quản trị. Dùng explicit intent cho đích đã biết; nếu chia sẻ file, cấp quyền URI tối thiểu qua FileProvider thay vì lộ file path tùy tiện.
+Ví dụ deep link `/document/123`: parser lấy document ID hợp lệ, repository/backend kiểm tra account có quyền đọc 123, UI xử lý not-found/forbidden. Không nhận một extra `isAdmin=true` rồi mở quyền quản trị.
+
+Ba lỗi component phổ biến hay bị chặn khi review bảo mật hoặc Play Store scan:
+- **Intent Redirection:** Component `exported="true"` lấy một `Intent` lồng bên trong extra rồi gọi thẳng `startActivity(nestedIntent)`. App độc hại có thể mượn quyền app bạn để mở component `exported="false"` hoặc đọc file nội bộ.
+- **Dynamic BroadcastReceiver (Android 14 / API 34+):** Khi gọi `registerReceiver()` trong code, bắt buộc truyền `Context.RECEIVER_NOT_EXPORTED` cho broadcast nội bộ (chỉ dùng `RECEIVER_EXPORTED` nếu thực sự nhận broadcast từ app ngoài).
+- **Path Traversal khi đọc file từ URI/tham số ngoài:** Khi chia sẻ file, dùng `FileProvider` cấp quyền URI tối thiểu; khi mở file từ tên file/path nhận qua Intent, luôn kiểm tra `file.canonicalPath` nằm gọn trong thư mục cho phép.
 
 ## 3. App Links không thay authorization {#app-links}
 
-Verified App Links xác minh quan hệ giữa domain và ứng dụng để cải thiện routing. Custom scheme có thể bị nhiều app đăng ký. Dù dùng loại nào, nội dung link vẫn là external input: validate và kiểm tra quyền tại nơi lấy hoặc thay đổi dữ liệu.
+Verified App Links (`android:autoVerify="true"` kết hợp file `https://domain/.well-known/assetlinks.json` chứa package name và SHA-256 signing certificate) xác minh chủ sở hữu domain để mở thẳng app mà không hiện hộp chọn app. Ngược lại, custom scheme (`myapp://...`) có thể bị bất kỳ app nào khác đăng ký trùng để chặn link. Dù dùng loại nào, nội dung link vẫn là external input: validate và kiểm tra quyền tại nơi lấy hoặc thay đổi dữ liệu.
 
-Nếu link chứa URL để mở WebView, dùng allowlist host/scheme theo nhu cầu. Đừng chuyển thẳng query parameter vào `loadUrl` hoặc mở JavaScript bridge cho nội dung không tin cậy. Với OAuth/login, dùng flow và browser integration theo protocol thay vì tự phát minh callback token không có kiểm tra state phù hợp.
+Nếu link chứa URL để mở WebView, dùng allowlist host/scheme theo nhu cầu. Đừng chuyển thẳng query parameter vào `loadUrl` hoặc mở JavaScript bridge cho nội dung không tin cậy. Với OAuth/login trên mobile, dùng **Chrome Custom Tabs + PKCE + kiểm tra `state`** thay vì nhúng trang đăng nhập vào WebView hoặc tự chế callback token.
 
 Nguồn: [Android App Links](https://developer.android.com/training/app-links), [security best practices](https://developer.android.com/privacy-and-security/security-best-practices).
 

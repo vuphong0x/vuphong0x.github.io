@@ -19,13 +19,13 @@ Build debug thành công không chứng minh artifact minified release đúng. M
 
 ## 2. Toolchain và dependency
 
-Pin phiên bản công cụ/dependency theo policy project, dùng Gradle Wrapper và kiểm tra thay đổi wrapper/dependency review. Cache giúp tốc độ nhưng cũng cần phân biệt cold/warm behavior khi điều tra lỗi. Không tuyên bố mọi runner có môi trường “giống hệt” nếu image hoặc dependency vẫn thay đổi ngoài kiểm soát.
+Pin phiên bản công cụ/dependency theo policy project, dùng Gradle Wrapper (kèm `gradle/actions/wrapper-validation` chống sửa `gradle-wrapper.jar` trên PR) và dùng `gradle/actions/setup-gradle@v4` cùng Gradle Build Cache để rút ngắn thời gian build. Cache giúp tốc độ nhưng cũng cần phân biệt cold/warm behavior khi điều tra lỗi. Không tuyên bố mọi runner có môi trường “giống hệt” nếu image hoặc dependency vẫn thay đổi ngoài kiểm soát.
 
-Tên task như `testDebugUnitTest`, `assembleDebug`, `bundleRelease` phụ thuộc Android project/variant. Đặt check đúng source set và variant; website này dùng pipeline Docusaurus, không phải các task Android đó.
+Tên task như `testDebugUnitTest`, `assembleDebug`, `bundleRelease` phụ thuộc Android project/variant; cần đặt check đúng source set và variant thay vì chỉ chạy mỗi debug.
 
 ## 3. Signing và credential
 
-Tách upload/signing responsibilities theo Play App Signing và cấu hình phân phối thực tế. Credential có quyền tối thiểu, không lộ trong command log, artifact hoặc PR không tin cậy. Base64 chỉ là encoding, không phải encryption; quyền đọc secret/runner và lifetime file tạm mới là phần cần kiểm soát.
+Tách **Upload Key** (CI giữ để ký AAB tải lên Play Console, có thể reset nếu lộ) và **App Signing Key** (Google Play App Signing giữ để ký bản phân phối tới người dùng cuối). Credential có quyền tối thiểu, không lộ trong command log, artifact hoặc PR không tin cậy. Base64 chỉ là encoding, không phải encryption; quyền đọc secret/runner và lifetime file tạm mới là phần cần kiểm soát.
 
 Chỉ cấp quyền release cho job/environment cần nó. Review third-party actions, inputs, permissions và version được pin theo policy. Không chạy release credential trên code PR từ nguồn không tin cậy mà không có boundary phù hợp.
 
@@ -35,7 +35,7 @@ Nguồn: [Android app signing](https://developer.android.com/studio/publish/app-
 
 Trước rollout, định nghĩa metric/stop condition, thời gian quan sát và owner. Ví dụ pending-sync age tăng, migration crash ở một phiên bản cũ hoặc send success giảm theo cohort có thể quan trọng hơn crash-free rate toàn app.
 
-Rollback client không chắc đảo ngược schema/server changes đã áp dụng. Backend cần compatibility với các phiên bản còn trong thực tế; schema migration/destructive changes cần kế hoạch recovery riêng. Feature flag có thể tắt một đường code nhưng không phục hồi dữ liệu đã bị xóa.
+Trên Google Play, hệ thống **không cho phép downgrade `versionCode`** cho người dùng đã cập nhật bản lỗi: dừng rollout (halt) chỉ chặn phân phối cho người dùng mới. Để khắc phục cho người đã cập nhật, cần tắt nhanh qua **Feature Flag / Remote Config** hoặc đẩy bản hotfix có **`versionCode` cao hơn** kết hợp **In-App Updates API** (chế độ Immediate khi lỗi nghiêm trọng). Rollback client cũng không tự đảo ngược schema/server changes đã áp dụng; backend cần giữ tương thích ngược với các phiên bản cũ còn lưu hành.
 
 ## 5. Bài tập release review
 

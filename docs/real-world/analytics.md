@@ -14,9 +14,9 @@ Chọn crash reporting, metrics và analytics theo yêu cầu sản phẩm, quy�
 | App giật khi cuộn | Frame timing theo journey/thiết bị | Chỉ đếm recomposition rồi kết luận |
 | Migration lỗi | App/schema version, loại lỗi, cohort | Upload toàn database user để debug mặc định |
 | Refresh session lặp | Nhóm lỗi, số follow-up, session transition đã chuẩn hóa | Dùng credential làm correlation ID |
-| Crash release | Stack trace, mapping/symbols, build/version | Tưởng debug stack trace đủ cho mọi artifact |
+| Crash release | Stack trace đã deobfuscate (upload R8 `mapping.txt` và native debug symbols qua build release), build/version | Tưởng debug stack trace đủ cho mọi artifact |
 
-Metric cần denominator và cohort: 10 lỗi trên 100 thao tác khác 10 lỗi trên một triệu thao tác. Không so percentile giữa hai nhóm thiết bị/build khác nhau mà bỏ qua điều kiện.
+Metric cần denominator và cohort: 10 lỗi trên 100 thao tác khác 10 lỗi trên một triệu thao tác. Theo dõi thêm **Android Vitals** (ngưỡng bad behavior của Google Play như user-perceived crash rate 1.09%, ANR rate 0.47%, frozen frames, slow startup) và **`ApplicationExitInfo`** (`ActivityManager.getHistoricalProcessExitReasons()` từ Android 11+) để phát hiện LMK kill (`REASON_LOW_MEMORY`) và ANR mà crash reporter thuần JVM không bắt được. Không so percentile giữa hai nhóm thiết bị/build khác nhau mà bỏ qua điều kiện.
 
 ## 2. Non-fatal reporting có chọn lọc
 
@@ -27,6 +27,19 @@ Một abstraction reporting nhỏ có thể nhận mã lỗi được kiểm so�
 ```kotlin
 interface ReliabilityReporter {
     fun recordFailure(code: String, operation: String)
+}
+
+suspend fun <T> runReporting(
+    reporter: ReliabilityReporter,
+    operation: String,
+    block: suspend () -> T,
+): T = try {
+    block()
+} catch (cancelled: CancellationException) {
+    throw cancelled // Không báo cancellation lên crash reporter
+} catch (error: IOException) {
+    reporter.recordFailure(code = "network_io", operation = operation)
+    throw error
 }
 ```
 

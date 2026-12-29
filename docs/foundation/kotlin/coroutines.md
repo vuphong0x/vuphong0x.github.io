@@ -277,7 +277,11 @@ fun refreshData() {
             throw cancelled
         } catch (e: IOException) {
             _uiState.value = UiState.Error(e.message ?: "Network error")
+        } catch (e: HttpException) {
+            _uiState.value = UiState.Error("HTTP ${e.code()}")
         }
+        // Các lỗi bất ngờ khác (nếu không thuộc contract UI) để fail-fast ở tầng test/crashlytics;
+        // hoặc chuyển repository trả về sealed Result để không bao giờ sót trạng thái Loading.
     }
 }
 ```

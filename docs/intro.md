@@ -8,7 +8,7 @@ title: Học Android hướng tới Senior
 
 Học Android bằng **cơ chế, quyết định kỹ thuật và bằng chứng thực hành**. Tài liệu dành cho lập trình viên muốn đi từ việc dùng đúng API đến thiết kế tính năng có thể phục hồi, kiểm thử và vận hành trong sản phẩm thực tế.
 
-**[Bắt đầu lộ trình Senior](./interview/senior-android.md)** · **[Đọc sâu theo câu hỏi](./interview/reading-guide.md)** · **[Luyện quiz](/quiz)**
+**[Bắt đầu học tập](/learn)** · **[Lộ trình Senior](./interview/senior-android.md)** · **[Đọc sâu theo câu hỏi](./interview/reading-guide.md)** · **[Luyện quiz](/quiz)**
 
 ## Chọn cách bắt đầu
 
@@ -17,7 +17,7 @@ Học Android bằng **cơ chế, quyết định kỹ thuật và bằng chứn
 | Ôn nền tảng để đọc code chắc hơn | [Kotlin](./foundation/kotlin/basics.md), [Activity/Fragment](./android-core/activity-fragment.md) |
 | Hiểu lỗi lifecycle, cancellation hoặc event bị mất | [State recovery](./android-core/state-recovery.md), [structured concurrency](./foundation/kotlin/structured-concurrency.md), [state/event](./architecture/ui-state-events.md) |
 | Thiết kế tính năng dùng trong sản phẩm | [Offline-first](./data/offline-first.md), [networking](./data/retrofit.md), [security](./security/security-model.md) |
-| Chuẩn bị phỏng vấn Senior | [Bộ câu hỏi](./interview/android-questions.md), [system design](./interview/system-design.md), [quiz](/quiz) |
+| Chuẩn bị phỏng vấn Senior | [Bộ câu hỏi](./interview/android-questions.md), [Banking & Fintech](./interview/banking-fintech.md), [system design](./interview/system-design.md), [quiz](/quiz) |
 | Muốn chứng minh năng lực bằng thực hành | [Capstone chat offline và rubric](./interview/senior-capstone.md) |
 
 ## Những năng lực cần kết nối

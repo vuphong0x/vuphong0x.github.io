@@ -456,7 +456,7 @@ export default [
     "options": [
       "Để tránh crash khi binding được dùng sau khi View bị destroy",
       "Để GC có thể thu hồi toàn bộ View hierarchy — Fragment instance tồn tại qua onDestroyView nhưng View thì không",
-      "Vì Docusaurus yêu cầu null hóa resource khi không dùng",
+      "Vì Android framework yêu cầu null hóa mọi biến trong Fragment khi vào background",
       "Chỉ cần thiết khi Fragment dùng RecyclerView"
     ],
     "correct": 1,
@@ -556,7 +556,7 @@ export default [
       "Không có sự khác biệt về chức năng, chỉ khác scope"
     ],
     "correct": 0,
-    "explanation": "Application Context sống suốt vòng đời app (dùng cho singleton, Room database). Activity Context có theme, style của màn hình hiện tại (dùng cho inflate layout, Dialog, Toast). Dùng Application Context trong singleton tránh memory leak vì không giữ reference đến Activity.",
+    "explanation": "Application Context sống suốt vòng đời app (dùng cho singleton, Room database). Activity Context có theme, style và window token của màn hình hiện tại (dùng cho inflate layout có theme, Dialog). Dùng Application Context trong singleton tránh giữ reference trực tiếp đến Activity.",
     "level": "core",
     "docLink": "/android-core/context-memory"
   },
@@ -604,7 +604,7 @@ export default [
       "Không cần xử lý, Android tự hủy network request khi Activity bị destroy"
     ],
     "correct": 1,
-    "explanation": "viewModelScope tự động cancel tất cả coroutine khi ViewModel.onCleared() được gọi (khi màn hình bị destroy). Khi coroutine bị cancel, CancellationException được throw, Retrofit bắt nó và gọi `call.cancel()` xuống OkHttp để hủy network request — tránh leak và lãng phí bandwidth.",
+    "explanation": "viewModelScope tự động cancel tất cả coroutine khi ViewModel.onCleared() được gọi (khi màn hình bị destroy). Retrofit suspend dùng `suspendCancellableCoroutine` và đăng ký `invokeOnCancellation { call.cancel() }` xuống OkHttp để hủy HTTP call phía client, tránh leak và lãng phí bandwidth (nhưng không đảm bảo server rollback request đã nhận).",
     "level": "core",
     "docLink": "/foundation/kotlin/structured-concurrency#scope-ownership"
   },
@@ -668,7 +668,7 @@ export default [
       "Cung cấp cơ chế animate khi thêm/xóa Fragment"
     ],
     "correct": 1,
-    "explanation": "Android yêu cầu Fragment có no-argument constructor để OS có thể recreate Fragment qua Reflection. FragmentFactory override cơ chế này, cho phép bạn tự instantiate Fragment với dependency được inject qua constructor — chuẩn hơn, testable hơn, loại bỏ pattern arguments Bundle.",
+    "explanation": "Android yêu cầu Fragment có no-argument constructor để OS có thể recreate Fragment qua Reflection. FragmentFactory override cơ chế này, cho phép inject dependency (Repository, Analytics) qua constructor để dễ test hơn. Lưu ý: tham số động của màn hình (như orderId) vẫn nên lưu qua `arguments: Bundle` để sống qua Process Death.",
     "level": "core",
     "docLink": "/android-core/lifecycle"
   },
@@ -681,7 +681,7 @@ export default [
       "Luôn luôn, để đảm bảo transaction chạy ngay lập tức",
       "Khi thực sự cần thực thi các transaction đang chờ đồng bộ và chấp nhận ảnh hưởng của việc flush toàn bộ hàng đợi",
       "Chỉ khi dùng cùng với `addToBackStack()`",
-      "Không cần thiết, Docusaurus tự động gọi nó sau mỗi commit()"
+      "Không cần thiết, FragmentManager tự động gọi nó sau mỗi commit()"
     ],
     "correct": 1,
     "explanation": "executePendingTransactions thực thi các transaction đang chờ, không chỉ transaction ngay trước đó. Cân nhắc callback/ordering và reentrancy; nếu chỉ cần một transaction đồng bộ không vào back stack, commitNow có thể phù hợp hơn. Không dùng flush queue như mặc định sau mọi commit.",
@@ -828,7 +828,7 @@ export default [
       "Set `android:enableOnBackInvokedCallback=\"true\"` trong AndroidManifest là đủ"
     ],
     "correct": 0,
-    "explanation": "Predictive Back API mở rộng OnBackPressedCallback với: `handleOnBackStarted()` (user bắt đầu gesture), `handleOnBackProgressed(progress)` (cập nhật animation theo progress 0.0-1.0), `handleOnBackCancelled()` (user thả tay giữa chừng không back), `handleOnBackPressed()` (back hoàn thành). Cần implement đủ 4 để animation mượt mà.",
+    "explanation": "Khi muốn vẽ custom in-app Predictive Back animation, mở rộng OnBackPressedCallback với `handleOnBackStarted()`, `handleOnBackProgressed(progress)`, `handleOnBackCancelled()` và `handleOnBackPressed()`. Còn để bật Predictive Back mặc định của hệ thống, cốt lõi là đồng bộ `isEnabled = false` ngay khi màn hình không cần chặn Back.",
     "level": "core",
     "docLink": "/android-core/lifecycle"
   },
@@ -844,7 +844,7 @@ export default [
       "Cold Flow không thể cancel, Hot Flow có thể cancel bất kỳ lúc nào"
     ],
     "correct": 1,
-    "explanation": "Cold Flow (ví dụ flow { }): mỗi lần gọi collect() khởi chạy lại producer từ đầu — giống Sequence lazy. Hot Flow (SharedFlow/StateFlow): producer chạy độc lập với collectors, nhiều collector nhận cùng data, collector mới bỏ lỡ data đã phát trước đó (trừ khi có replay buffer).",
+    "explanation": "Cold Flow (ví dụ flow { }): mỗi lần gọi collect() khởi chạy lại producer từ đầu. Hot Flow (SharedFlow/StateFlow): chia sẻ luồng broadcast giữa nhiều collector (collector mới chỉ nhận dữ liệu cũ nếu có replay). Lưu ý producer của Hot Flow tạo từ stateIn/shareIn (WhileSubscribed/Lazily) vẫn chỉ chạy theo chính sách sharing và scope sở hữu.",
     "level": "core",
     "docLink": "/foundation/kotlin/flow-lifecycle#cold-hot"
   },
@@ -860,7 +860,7 @@ export default [
       "Chuyển collector sang thread riêng biệt để tránh block UI"
     ],
     "correct": 1,
-    "explanation": "`flowOn(Dispatcher.IO)` ảnh hưởng đến UPSTREAM operators (trước nó). Các operator sau `flowOn` và collector vẫn chạy trên context của caller. Pattern phổ biến: `flow { emit(fetchFromNetwork()) }.flowOn(Dispatchers.IO).collect { updateUI(it) }` — fetch chạy trên IO, collect chạy trên Main.",
+    "explanation": "`flowOn(Dispatchers.IO)` ảnh hưởng đến UPSTREAM operators (trước nó). Các operator sau `flowOn` và collector vẫn chạy trên context của caller. Pattern phổ biến: `flow { emit(fetchFromNetwork()) }.flowOn(Dispatchers.IO).collect { updateUI(it) }` — fetch chạy trên IO, collect chạy trên Main.",
     "level": "core",
     "docLink": "/foundation/kotlin/coroutines"
   },
@@ -1020,7 +1020,7 @@ export default [
       "Hilt chỉ dùng được với Kotlin, Dagger dùng được cả Java"
     ],
     "correct": 1,
-    "explanation": "Dagger: manual setup các Component, Module, Scope. Rất powerful nhưng boilerplate nhiều. Hilt: build trên Dagger, tự động tạo `@HiltAndroidApp`, `@AndroidEntryPoint`, predefined component (ActivityComponent, ViewModelComponent, ApplicationComponent). Giảm ~70% boilerplate, tích hợp native với ViewModel và WorkManager.",
+    "explanation": "Dagger yêu cầu tự khai báo Component, Subcomponent, Module và Scope thủ công. Hilt xây trên nền Dagger, chuẩn hóa sẵn `@HiltAndroidApp`, `@AndroidEntryPoint` và hệ thống component theo vòng đời Android (`SingletonComponent`, `ViewModelComponent`, `ActivityComponent`), giảm mạnh boilerplate và tích hợp sẵn với ViewModel, WorkManager.",
     "level": "core",
     "docLink": "/architecture/mvvm"
   },
@@ -1372,7 +1372,7 @@ export default [
       "Vì Room API chỉ trả về Flow/LiveData, không hỗ trợ synchronous call"
     ],
     "correct": 1,
-    "explanation": "SQLite query phụ thuộc vào: kích thước table, chỉ mục (index), complexity của JOIN. Không có thời gian tối thiểu garantee. Worst case: query full scan table 100k rows mất vài giây → ANR. Room mặc định throw `IllegalStateException: Cannot access database on the main thread` để enforce best practice. Luôn dùng `suspend fun`, Flow, hoặc LiveData từ Room.",
+    "explanation": "SQLite query phụ thuộc vào: kích thước table, chỉ mục (index), complexity của JOIN và không có thời gian tối thiểu đảm bảo. Worst case: query full scan bảng lớn mất vài giây dẫn tới ANR. Room mặc định throw `IllegalStateException: Cannot access database on the main thread`. Luôn dùng `suspend fun`, Flow hoặc LiveData từ Room.",
     "level": "core",
     "docLink": "/data/room"
   },
@@ -1479,7 +1479,7 @@ export default [
     "question": "Khác biệt giữa `FLAG_ACTIVITY_NEW_TASK` và `FLAG_ACTIVITY_CLEAR_TOP`?",
     "options": [
       "Cả hai đều có tác dụng giống nhau — start Activity trong Task mới",
-      "`NEW_TASK`: start Activity trong Task mới (hoặc Task phù hợp với taskAffinity). `CLEAR_TOP`: nếu Activity đã có trong stack, pop tất cả Activity phía trên nó và bring nó lên top (tương tự singleTask behavior)",
+      "`NEW_TASK`: start Activity trong Task mới (hoặc Task khớp taskAffinity). `CLEAR_TOP`: nếu Activity đã có trong stack, pop mọi Activity phía trên nó (recreate trên `standard`, hoặc tái sử dụng nếu ghép `SINGLE_TOP`)",
       "`CLEAR_TOP` xóa toàn bộ back stack và restart app",
       "`NEW_TASK` chỉ dùng được từ Service, `CLEAR_TOP` chỉ dùng từ Activity"
     ],

@@ -4,7 +4,7 @@ title: Startup, App Startup và Baseline Profiles
 
 # Tối ưu startup bằng user journey và phép đo
 
-Startup nhanh là khi user đến được nội dung có ích theo yêu cầu sản phẩm, không chỉ nhìn thấy splash sớm. Phân biệt **time to initial display** và thời điểm nội dung thực sự sẵn sàng; ghi rõ điểm kết thúc metric để tránh tối ưu một con số mà trải nghiệm không cải thiện.
+Startup nhanh là khi user đến được nội dung có ích theo yêu cầu sản phẩm, không chỉ nhìn thấy splash sớm. Phân biệt **TTID** (Time to Initial Display) và **TTFD** (Time to Full Display, báo cho hệ thống bằng `Activity.reportFullyDrawn()` hoặc `ReportDrawnWhen { ... }` trong Compose để Macrobenchmark đo được `timeToFullDisplayMs`); ghi rõ điểm kết thúc metric để tránh tối ưu một con số mà trải nghiệm không cải thiện.
 
 ## 1. Cold, warm và hot start
 
@@ -24,9 +24,9 @@ Liệt kê công việc trước frame đầu và dependency thật: đọc sess
 | Disk/network trên main | Có thể dùng cache/loading state hoặc API main-safe? |
 | Database open/migration | Chi phí và đường lỗi có được đo/test? |
 | Decode ảnh đầu màn hình | Decode đúng kích thước và nguồn cache? |
-| Splash giữ lâu | Đang che loading/error nào? User có đường xử lý? |
+| Splash giữ lâu | Đang che loading/error nào? (nếu dùng `core-splashscreen`, `installSplashScreen()` + `setKeepOnScreenCondition` không nên giữ vô hạn khi mạng lỗi) |
 
-App Startup giúp tổ chức dependency giữa initializer và giảm một số provider startup overhead khi được tích hợp đúng. Nó không tự làm initialization bất đồng bộ hoặc nhanh hơn. Không tự đăng ký thêm initializer WorkManager trong khi default initializer vẫn hoạt động; phải theo integration guide/version của thư viện.
+Mọi `<provider>` (ContentProvider) trong Manifest chạy **tuần tự trên Main Thread trước `Application.onCreate()`**. App Startup gom chúng vào một provider duy nhất để tổ chức dependency qua `Initializer<T>` và giảm overhead khởi tạo, nhưng không tự làm initialization bất đồng bộ hoặc nhanh hơn. Khi custom cấu hình WorkManager, nhớ gỡ default initializer trong Manifest (`tools:node="remove"`) theo đúng integration guide của thư viện.
 
 Nguồn: [App Startup](https://developer.android.com/topic/libraries/app-startup).
 
@@ -38,7 +38,7 @@ Không kết luận đổi XML sang Compose tự cải thiện startup. Cả hai
 
 ## 4. Baseline Profiles và R8
 
-R8 tối ưu/shrink/obfuscate chương trình ở build pipeline; profile hướng dẫn runtime compile các code path quan trọng. Baseline Profile cần user journey phù hợp, packaging/installation được hỗ trợ và benchmark kiểm tra profile thật sự được dùng.
+R8 tối ưu/shrink/obfuscate chương trình ở build pipeline; **Baseline Profiles** hướng dẫn ART biên dịch trước (AOT) các đường code quan trọng, còn **Startup Profiles** (AGP 8.2+) tối ưu **bố cục DEX** (gom các class startup vào `classes.dex` đầu tiên để giảm page fault khi đọc từ ổ đĩa). Baseline Profile cần user journey phù hợp, packaging/installation được hỗ trợ và benchmark kiểm tra profile thật sự được dùng.
 
 Không có mức tăng tốc cố định 30–40% cho mọi ứng dụng. So compilation modes có/không profile bằng Macrobenchmark, giữ cùng đầu vào và kiểm tra startup lẫn scrolling/action quan trọng. Profile không sửa synchronous network trên main hoặc một thuật toán quá tốn chi phí.
 

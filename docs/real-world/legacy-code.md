@@ -1,35 +1,54 @@
-# Dealing with Legacy Code & Refactoring
+---
+title: Refactor và bảo trì Legacy Code
+---
 
-Taking over a massive, poorly-architected Android codebase (e.g., God Activities, giant nested callbacks, 10-year-old Java files) requires a surgically precise approach.
+# Refactor và bảo trì Legacy Code Android
 
-## 1. The Strangler Fig Pattern
+Trong dự án thực tế, phần lớn thời gian làm việc là bảo trì và nâng cấp codebase cũ đang có hàng trăm nghìn người dùng, không phải viết mới từ đầu. Quy tắc sống còn là **đổi từng lát cắt có thể rollback**, không "đập đi xây lại" (Big Bang Rewrite) trong khi sản phẩm vẫn phải release đều đặn.
 
-You cannot stop product development for 6 months to rewrite an app from scratch. You must rewrite it piecemeal while new features are continuously deployed.
+## 1. Characterization Tests và tạo Seam trước khi sửa
 
-**How it works:**
-1. Pick one specific screen or feature (e.g., the User Profile screen).
-2. Rewrite that specific completely detached flow into modern Kotlin/Compose/MVVM.
-3. Reroute the legacy app's navigation to point to your new Kotlin implementation instead of the old Java Activity.
-4. Delete the old Java Activity.
-5. Repeat for the next screen until the legacy code "dies" organically.
+Trước khi đụng vào một `God Activity` hay class nghiệp vụ cũ 2.000 dòng, phải khóa lại hành vi hiện tại bằng **Characterization Tests** (test mô tả code hiện tại đang chạy thế nào, kể cả các edge case kỳ lạ mà người dùng đang phụ thuộc):
+- **Tạo Seam (điểm cắt phụ thuộc):** Tách các lời gọi hardcode (`System.currentTimeMillis()`, `Singleton.getInstance()`, `SharedPreferences`, network) ra sau một interface nhỏ truyền qua constructor có giá trị mặc định, giúp viết được JVM unit test mà không phải sửa toàn bộ nơi gọi cũ.
+- Với class cũ dính chặt Android framework (`Context`, `Bundle`, `Uri`) chưa thể tách ngay, dùng **Robolectric** để viết characterization test trên JVM nhanh hơn instrumented test.
 
-## 2. Writing Characterization Tests
+## 2. Strangler Fig Pattern (Thay thế từng phần)
 
-Before modifying a highly complex Java "God" class because you want to extract logic, you must prove you didn't break anything. 
-- Write JUnit tests that document exactly what the class does *right now* with all its flaws. 
-- Refactor the code.
-- If the tests still pass, you successfully extracted the logic cleanly.
+Thay vì viết lại cả màn hình hoặc cả app, bọc tính năng mới song song với code cũ và chuyển luồng dần từng phần (thường gắn sau Feature Flag để có thể tắt ngay khi có sự cố):
+1. Chọn một luồng rõ ranh giới (ví dụ thay `AsyncTask` đã deprecated từ Android 11 bằng `Repository` + Coroutines, hoặc tách 1 mục con trong màn hình cũ).
+2. Định nghĩa interface dữ liệu, tách logic tải dữ liệu ra khỏi `Activity` sang `Repository`/`ViewModel`.
+3. Chuyển UI sang gọi luồng mới, kiểm chứng bằng test và metric production rồi mới xóa code cũ.
 
-## 3. Isolating the Domain
+## 3. Những điểm dễ gãy khi migrate Legacy Android
 
-Legacy Android code often mixes networking, database queries, and UI manipulation in a single `onPostExecute()` block.
+### a. Java <-> Kotlin Interop
+- **Platform Types (`T!`):** Code Java không có `@Nullable`/`@NonNull` khi gọi từ Kotlin rất dễ gây `NullPointerException` lúc runtime. Nên bổ sung annotation nullability vào các interface Java lõi trước khi chuyển caller sang Kotlin.
+- Khi gọi code Kotlin ngược từ Java legacy: nhớ dùng `@JvmOverloads` (cho hàm có default args), `@JvmStatic` / `@JvmField` (cho `companion object`), và `@Throws(IOException::class)` nếu code Java cần bắt checked exception.
 
-**Step 1:** Create an interface for the operation (e.g., `interface UserRepository`).
-**Step 2:** Extract the nasty raw SQLite/Network code into the `UserRepositoryImpl`.
-**Step 3:** Inject the `UserRepository` into the legacy God Activity.
-Suddenly, the Activity is much smaller and testable, and you've initiated Clean Architecture without breaking the app.
+### b. Bridge RxJava <-> Coroutines và DI tăng dần
+- Khi codebase đang dùng RxJava (`Single`, `Observable`) và chuyển dần sang Coroutines/Flow: dùng thư viện chính thức **`kotlinx-coroutines-rx3`** (`single.await()`, `observable.asFlow()`, `rxSingle { ... }`) ở ranh giới tầng data thay vì viết lại cả tầng mạng một lúc.
+- Nếu app cũ đang dùng Service Locator / Singleton tĩnh và muốn chuyển sang **Hilt**: chuyển từng màn hình một bằng `@AndroidEntryPoint` và dùng `@EntryPoint` (`EntryPointAccessors`) làm cầu nối cho các class cũ chưa thể constructor-inject.
 
-## 4. Defending Against Regressions
-- Integrate **ktlint/detekt** immediately. Ensure all *new* code adheres strictly to high-quality standards.
-- Add **Strict Mode** in debug builds so developers are instantly aware if they accidentally push disk reads onto the main thread while refactoring asynchronous code.
-- Implement **Baseline Profiles** if the legacy application is sluggish at startup due to enormous XML View inflation.
+### c. Nhúng Jetpack Compose dần vào màn XML cũ
+Không cần đổi cả màn hình sang Compose một lúc; có thể đặt `ComposeView` vào từng khu vực trong layout XML. Khi đặt `ComposeView` bên trong **Fragment**, bắt buộc set **`ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed`** để Composition tự hủy đúng lúc `onDestroyView()` (tránh memory leak):
+
+```kotlin
+binding.composeContainer.apply {
+    setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+    setContent {
+        AppTheme {
+            OrderSummaryCard(state)
+        }
+    }
+}
+```
+
+## 4. Đưa Static Analysis (`detekt` / `ktlint` / Android Lint) vào repo cũ
+
+Nếu bật `detekt` hoặc Android Lint strict ngay trên một repo 5 năm tuổi, CI sẽ nổ hàng nghìn lỗi và chặn toàn bộ PR của cả team. Cách làm đúng:
+- Tạo **baseline file** (`detektBaseline`, `lint { baseline = file("lint-baseline.xml") }`) để đóng băng các cảnh báo cũ.
+- Bắt buộc mọi **code mới hoặc file vừa sửa** trên PR không được phát sinh cảnh báo mới, và giảm dần file baseline theo từng sprint.
+
+## Đọc sâu và thực hành
+
+[Modularization theo từng bước](../architecture/modularization.md) · [System design refactor legacy](../interview/system-design.md#legacy) · [Test strategy](../testing/test-strategy.md).

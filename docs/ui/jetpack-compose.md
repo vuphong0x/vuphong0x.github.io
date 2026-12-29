@@ -13,7 +13,7 @@ fun SearchField(query: String, onQueryChange: (String) -> Unit) {
 }
 ```
 
-`Column`/`Row` sắp xếp tuần tự, `Box` xếp chồng, `LazyColumn`/`LazyRow` compose/layout item khi cần. Thứ tự modifier ảnh hưởng đo, vẽ và vùng tương tác.
+`Column`/`Row` sắp xếp tuần tự, `Box` xếp chồng, `LazyColumn`/`LazyRow` compose/layout item khi cần. Thứ tự modifier ảnh hưởng trực tiếp tới đo, vẽ và vùng tương tác (ví dụ `Modifier.clickable {}.padding(16.dp)` có vùng chạm bao gồm cả padding, còn `Modifier.padding(16.dp).clickable {}` thì không).
 
 ## remember và rememberSaveable
 
@@ -30,6 +30,9 @@ Xem [state recovery](../android-core/state-recovery.md) để phân biệt rotat
 | `SideEffect` | Publish state ra bên ngoài sau mỗi composition thành công |
 | `rememberCoroutineScope()` | Chạy coroutine từ event UI, scope theo composition |
 | `rememberUpdatedState(value)` | Effect đang chạy cần giá trị mới mà không restart vì giá trị đó |
+| `produceState(initial, keys)` | Chuyển nguồn async (suspend/callback) thành `State<T>` ngay trong composition |
+| `snapshotFlow { state }` | Chuyển Compose `State` thành Kotlin `Flow` (vd: lắng nghe `LazyListState` cho pagination/analytics) |
+| `LifecycleStartEffect` / `LifecycleResumeEffect` | Chạy tác vụ và `onStopOrDispose` theo `Lifecycle` của màn hình (`lifecycle-runtime-compose`) |
 
 Ví dụ: timeout không nên reset chỉ vì callback được tạo lại. Giữ callback mới qua `rememberUpdatedState`, còn key effect phản ánh identity thực sự của timeout. Không mặc định dùng `LaunchedEffect(Unit)` cho mọi tác vụ và không gọi API trực tiếp trong composable body.
 
@@ -77,7 +80,7 @@ val showScrollToTop by remember {
 }
 ```
 
-Đừng bọc mọi biểu thức vào derived state: nó có overhead. Chuyển tính toán nặng khỏi composition body và đo ảnh hưởng thực tế.
+Đừng bọc mọi biểu thức vào derived state: nó có overhead. Ngoài ra, nếu biểu thức bên trong `derivedStateOf` đọc thêm một tham số thường (không phải Compose `State`), phải truyền tham số đó làm key cho `remember(param) { derivedStateOf { ... } }` nếu không giá trị sẽ bị đóng băng ở lần đầu. Chuyển tính toán nặng khỏi composition body và đo ảnh hưởng thực tế.
 
 ## Key cho danh sách {#lazy-keys}
 
@@ -89,15 +92,15 @@ LazyColumn {
 }
 ```
 
-Key ổn định và duy nhất giữ identity khi chèn/xóa/đổi thứ tự. Index không phù hợp khi vị trí item thay đổi mà item có state. Key cần tương thích saved state nếu item dùng `rememberSaveable` trên Android.
+Key ổn định và duy nhất giữ identity khi chèn/xóa/đổi thứ tự. Index không phù hợp khi vị trí item thay đổi mà item có state. Với danh sách nhiều loại item (header, text, ảnh), truyền thêm `contentType = { ... }` trong `items(...)` để Compose tái sử dụng composition giữa các item cùng loại. Key cần tương thích saved state nếu item dùng `rememberSaveable` trên Android.
 
 Nguồn: [Lazy list item keys](https://developer.android.com/develop/ui/compose/lists#item-keys).
 
 ## Strong skipping và stability {#strong-skipping}
 
-Strong skipping được bật mặc định từ Kotlin 2.0.20. Khi bật, restartable composable có unstable parameter **vẫn có thể được skip**: unstable được so bằng identity, stable bằng equals. State invalidation vẫn có thể yêu cầu chạy lại.
+Strong skipping được bật mặc định từ Kotlin 2.0.20. Khi bật, restartable composable có unstable parameter **vẫn có thể được skip**: unstable được so bằng identity, stable bằng equals, và lambda capture unstable value cũng được tự động memoize (trừ khi gắn `@DontMemoize`). State invalidation vẫn có thể yêu cầu chạy lại.
 
-`@Stable` và `@Immutable` là cam kết về hành vi của type. Đừng gắn annotation để che việc mutate collection thường mà Compose không quan sát được. Một data class dùng `val` nhưng chứa `MutableList` không tự trở thành immutable sâu.
+`@Stable` và `@Immutable` là cam kết về hành vi của type. Đừng gắn annotation để che việc mutate collection thường mà Compose không quan sát được. Một data class dùng `val` nhưng chứa `MutableList` không tự trở thành immutable sâu. Với class của thư viện bên thứ ba không sửa được source (như `java.time.Instant`), khai báo qua **Stability Configuration File** của Compose compiler hoặc dùng `kotlinx.collections.immutable`.
 
 Nguồn: [Strong skipping](https://developer.android.com/develop/ui/compose/performance/stability/strongskipping).
 
@@ -109,13 +112,23 @@ val messages = remember { mutableListOf<String>() }
 // messages.add("Hello") không tự báo Compose cần đọc lại.
 ```
 
-Một lựa chọn là state chứa immutable snapshot và gán list mới; lựa chọn khác là snapshot-aware collection khi UI thực sự sở hữu collection mutable. Với StateFlow ở ViewModel, expose state bất biến và cập nhật bằng giá trị mới thay vì sửa object đã được emit trước đó.
+Một lựa chọn là state chứa immutable snapshot và gán list mới; lựa chọn khác là snapshot-aware collection (`mutableStateListOf()`, `mutableStateMapOf()`) khi UI thực sự sở hữu collection mutable. Với StateFlow ở ViewModel, expose state bất biến và cập nhật bằng giá trị mới thay vì sửa object đã được emit trước đó.
 
 Không sửa triệu chứng bằng `@Stable` rồi tiếp tục mutate dữ liệu không được quan sát. Compose cần cơ chế thông báo thay đổi đúng; skipping chỉ là tối ưu khi runtime/compiler được phép tin contract.
 
 ## Recomposition, layout và draw là các giai đoạn khác nhau {#phases}
 
-Thay đổi state không đồng nghĩa luôn cần chạy lại toàn bộ pipeline. Nơi state được đọc quyết định phase phải cập nhật. Với animation/scroll, đọc state ở phase phù hợp có thể giảm công việc; nhưng API lambda/modifier phải được chọn theo đúng semantics layout/draw.
+Thay đổi state không đồng nghĩa luôn cần chạy lại toàn bộ pipeline. Nơi state được đọc quyết định phase phải cập nhật. Với animation/scroll, truyền lambda để **defer state read** xuống Layout hoặc Draw phase thay vì đọc thẳng ở Composition phase:
+
+```kotlin
+// Tránh đọc ở Composition: Modifier.offset(y = offsetDp)
+// Defer xuống Layout phase và Draw phase:
+Box(
+    Modifier
+        .offset { IntOffset(0, scrollOffsetPx()) }
+        .graphicsLayer { alpha = fadeAlpha() },
+)
+```
 
 Khi một danh sách giật, đo critical user journey trước: có thể bottleneck là decode ảnh, layout phức tạp, main thread bị I/O, RenderThread/GPU hoặc scheduling. Recomposition count giúp đặt giả thuyết, không chứng minh một frame đã lỡ deadline. Chỉ đổi dữ liệu/annotation sau khi thấy nơi chi phí xuất hiện trong trace.
 

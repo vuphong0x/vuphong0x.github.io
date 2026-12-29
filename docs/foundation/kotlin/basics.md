@@ -37,7 +37,7 @@ const val API_URL = "https://..."
 // const val time = System.currentTimeMillis() // Lỗi compile
 ```
 
-**Dưới góc nhìn Java Bytecode:** `const val` vẫn tạo ra một field `public static final` (để Java hoặc reflection đọc trực tiếp, không có getter), đồng thời compiler inline giá trị thẳng vào chỗ gọi lúc compile. Vì bị inline nên nếu thư viện đổi giá trị `const val` mà module gọi không biên dịch lại, nó vẫn giữ giá trị cũ. Còn `val` là property trong class/top-level thì sinh ra field `private final` kèm getter `getXxx()` (riêng `val` cục bộ trong hàm chỉ là biến local bình thường).
+**Dưới góc nhìn Java Bytecode:** `const val` vẫn tạo ra một field `public static final` (để Java hoặc reflection đọc trực tiếp, không có getter), đồng thời compiler inline giá trị thẳng vào chỗ gọi lúc compile. Vì bị inline nên nếu thư viện đổi giá trị `const val` mà module gọi không biên dịch lại, nó vẫn giữ giá trị cũ. Còn `val` trong class sinh field `private final` kèm getter `getXxx()`, `val` ở top-level sinh `private static final` kèm `public static final getXxx()`, và `val` cục bộ trong hàm chỉ là biến local bình thường.
 
 ```java
 // const val MAX_RETRY = 3
@@ -95,7 +95,7 @@ Tham khảo: [Null safety](https://kotlinlang.org/docs/null-safety.html), [Platf
 
 ## 3. Control Flow, Default Args và Visibility
 
-Khác với Java, `if` và `when` trong Kotlin là **expression** (trả về được giá trị). Khi dùng `when` trả về giá trị trên `enum` hoặc `sealed`, compiler ép phải xử lý đủ mọi nhánh (xem [Sealed Class](./sealed_class.md)).
+Khác với Java, `if` và `when` trong Kotlin là **expression** (trả về được giá trị). Với `enum` và `sealed`, từ Kotlin 1.7 compiler ép phải xử lý đủ mọi nhánh (exhaustive) cho **cả `when` expression lẫn statement** (xem [Sealed Class](./sealed_class.md)).
 
 ```kotlin
 val label = if (score >= 50) "Pass" else "Fail"

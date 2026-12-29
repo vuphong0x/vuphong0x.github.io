@@ -18,7 +18,6 @@ class DelayedGreeting(private val dispatcher: CoroutineDispatcher) {
     }
 }
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class DelayedGreetingTest {
     @Test
     fun returnsGreeting() = runTest {
@@ -28,7 +27,8 @@ class DelayedGreetingTest {
 }
 ```
 
-`runCurrent()` chạy công việc sẵn sàng tại thời điểm hiện tại; `advanceTimeBy()` tiến virtual time; `advanceUntilIdle()` chạy đến khi không còn công việc được scheduler theo dõi. Khi code dùng `viewModelScope`, thay Main bằng test dispatcher và luôn reset trong cleanup.
+- **`StandardTestDispatcher` vs `UnconfinedTestDispatcher`:** `StandardTestDispatcher` xếp coroutine mới vào hàng đợi (cần `runCurrent()`/`advanceUntilIdle()` để chạy, phù hợp khi cần assert trạng thái trung gian như `Loading`); `UnconfinedTestDispatcher` chạy ngay lập tức tới điểm suspend đầu tiên (tiện cho collector đơn giản nhưng dễ bỏ sót bước trung gian).
+- **`runCurrent()`, `advanceTimeBy()` và `advanceUntilIdle()`:** `runCurrent()` chạy công việc sẵn sàng tại mốc hiện tại; `advanceTimeBy(1_000)` tiến virtual time nhưng **không tự chạy task được schedule đúng tại mốc `t + 1_000`**, cần gọi thêm `runCurrent()` (đây là bẫy rất hay gặp từ `kotlinx-coroutines-test` 1.6+); `advanceUntilIdle()` chạy tới khi hết task trên scheduler. Khi code dùng `viewModelScope`, thay Main bằng test dispatcher (xem `MainDispatcherRule` tại [Unit test](./junit.md)) và luôn reset trong cleanup.
 
 Nguồn: [Testing Kotlin coroutines](https://developer.android.com/kotlin/coroutines/test).
 
@@ -56,7 +56,7 @@ fun sharesLatestValue() = runTest {
 }
 ```
 
-`backgroundScope` được hủy khi test kết thúc, tránh chờ collector vô hạn. Trong test ViewModel, dùng fake repository phát dữ liệu kiểm soát được và kết thúc scope do test sở hữu.
+`backgroundScope` được hủy khi test kết thúc, tránh chờ collector vô hạn. Để kiểm tra timeout của `WhileSubscribed(5_000)`, hủy job collector rồi gọi `advanceTimeBy(5_000); runCurrent()` và xác nhận fake upstream đã nhận tín hiệu stop. Với chuỗi nhiều emission (`Loading -> Success`) hoặc `SharedFlow(replay = 0)`, thư viện **Turbine** (`flow.test { assertEquals(Loading, awaitItem()); ... }`) giúp kiểm tra thứ tự gọn và rõ hơn. Trong test ViewModel, dùng fake repository phát dữ liệu kiểm soát được và kết thúc scope do test sở hữu.
 
 Nguồn: [Testing Kotlin flows](https://developer.android.com/kotlin/flow/test).
 

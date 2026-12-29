@@ -1,35 +1,36 @@
-# Profiling and Benchmarking
+---
+title: Profiling và Benchmarking
+---
 
-Blindly guessing what is slowing down your app is dangerous. You must measure objectively.
+# Profiling và Benchmarking
 
-## Android Studio Profiler
+Tối ưu hiệu năng bằng cảm giác rất dễ sửa nhầm chỗ. Quy tắc cốt lõi là đo trước trên kịch bản cụ thể, tìm đúng điểm nghẽn qua trace, sửa rồi đo lại trên cùng điều kiện.
 
-The central built-in suite for debugging performance.
+## 1. Bộ công cụ đo trong Android Studio và Perfetto
 
-### 1. CPU Profiler
-- Tracks method execution. If your app stutters when scrolling, record a trace.
-- **Flame Charts:** Show the exact hierarchy of method calls and width represents time consumed by that method.
-- Use this to identify JSON parsing running heavily on the Main thread.
+Android Studio hiện đại tổ chức công cụ đo theo tác vụ (**Task-Based Profiler**):
 
-### 2. Memory Profiler
-- Tracks memory allocations over time.
-- Allows capturing a **Heap Dump**.
-- Captures Allocation Tracking (identifies code loops that allocate hundreds of temporary String objects repetitively—GC Churn).
+- **CPU / System Trace (Perfetto):**
+  - **System Trace (Perfetto)** có overhead thấp, hiển thị đầy đủ Main Thread, RenderThread, GPU, CPU scheduling và **FrameTimeline** (Android 12+) để tách rõ frame trễ do app hay do SurfaceFlinger/GPU. *(Systrace cũ đã bị deprecated, thay bằng Perfetto / `ui.perfetto.dev`.)*
+  - **Callstack Sample** lấy mẫu stack định kỳ để tìm hàm tốn CPU; **Instrumented Method Trace** ghi lại mọi lời gọi hàm nhưng có overhead rất lớn, dễ làm sai lệch thời gian thật.
+  - **Phân biệt Call Chart vs Flame Chart:** **Call Chart** hiển thị thứ tự gọi hàm theo trục thời gian (timeline từ trái sang phải). **Flame Chart** **gộp (aggregate)** các nhánh gọi giống nhau lại bất kể thời điểm chạy, giúp nhìn nhanh hàm nào ngốn tổng thời gian nhiều nhất.
+- **Memory Profiler:** Theo dõi Java Heap, Native Heap, Graphics theo thời gian; hỗ trợ chụp **Heap Dump** (tìm leak) và **Allocation Recording** (tìm vòng lặp sinh nhiều object tạm gây GC Churn).
+- **Network Inspector (App Inspection):** Từ Android Studio Chipmunk trở đi, Network Profiler đã được chuyển sang tab **App Inspection -> Network Inspector** để kiểm tra request trùng, kích thước payload và hành vi cache ảnh/HTTP.
 
-### 3. Network Profiler
-- Validates that image loading libraries are actually caching (ensure subsequent identical requests don't show network spikes).
+## 2. UI Jank, Frame Budget và `StrictMode`
 
-## UI Jank and Frames
+Màn hình 60Hz có ngân sách **~16,67ms/frame**, màn hình 120Hz chỉ có **~8,33ms/frame**. Khi app không hoàn tất dựng frame kịp deadline (Slow Rendering > 16ms, Frozen Frame > 700ms), người dùng thấy khựng (**Jank**).
 
-A device screen refreshes continuously (60Hz = 16.6ms per frame; 120Hz = 8.3ms per frame).
-If your Main thread takes 30ms to parse data or layout a complex View, the screen skips rendering a frame. This is **Jank**.
+Để phát hiện sớm thao tác chặn Main Thread lúc phát triển, bật **`StrictMode`** (chỉ trong `if (BuildConfig.DEBUG)` tại `Application.onCreate()`):
+- `ThreadPolicy`: cảnh báo hoặc crash nếu đọc/ghi disk, gọi mạng, đọc SQLite trên Main Thread.
+- `VmPolicy`: phát hiện Activity leak, quên đóng `Closeable` (`Cursor`, stream), hoặc `Intent` không an toàn (Android 12+).
 
-### Detecting Jank
-- **StrictMode:** Enable StrictMode in debug builds. It intentionally crashes or flashes the screen if you accidentally do Network or Disk I/O on the Main thread.
-- **Systrace / Perfetto:** Highly advanced system-wide profiling tools tracing exactly how your app interacts with OS surface flinger hardware layers.
+## 3. Jetpack Macrobenchmark và Microbenchmark
 
-## Jetpack Macrobenchmark
-Allows you to write JUnit-style tests that evaluate app performance (Startup, Scrolling Jank) preferably on physical devices for representative results (emulators can be used for development checks).
+- **Macrobenchmark** đo trải nghiệm người dùng đầu-cuối (Cold Startup, Scrolling Jank bằng `StartupTimingMetric` và `FrameTimingMetric`) trên tiến trình tách biệt.
+- **Microbenchmark** đo thời gian thực thi của một đoạn code/thuật toán nhỏ ở mức micro-giây/nano-giây.
+
+**Điều kiện đo bắt buộc cho Macrobenchmark:** Luôn chạy trên **thiết bị thật** với bản build gần release (`isDebuggable = false`, bật R8) và khai báo **`<profileable android:shell="true" />`** trong Manifest (Android 10+) để đo được trace mà không mang overhead của debuggable build. Chỉ định rõ `compilationMode` (như `CompilationMode.Partial()` vs `CompilationMode.None()`) khi kiểm chứng hiệu quả của Baseline Profile.
 
 ```kotlin
 @RunWith(AndroidJUnit4::class)
@@ -41,8 +42,9 @@ class StartupBenchmark {
     fun startup() = benchmarkRule.measureRepeated(
         packageName = "com.myapp.pkg",
         metrics = listOf(StartupTimingMetric()),
+        compilationMode = CompilationMode.Partial(),
         iterations = 5,
-        startupMode = StartupMode.COLD
+        startupMode = StartupMode.COLD,
     ) {
         pressHome()
         startActivityAndWait()
@@ -50,18 +52,16 @@ class StartupBenchmark {
 }
 ```
 
-## Compose Recomposition Performance
+## 4. Hiệu năng Recomposition trong Compose
 
-Use Layout Inspector and compiler reports to form a hypothesis, then inspect frame timing/traces. Recomposition count alone does not prove jank. With strong skipping, unstable parameters do not automatically prevent skipping. `@Stable`/`@Immutable` are correctness contracts, not fixes to apply blindly. See [Compose stability](../ui/jetpack-compose.md#strong-skipping).
+Dùng Layout Inspector và Compose compiler metrics để đặt giả thuyết, rồi kiểm chứng bằng frame timing / System Trace. Số lần recomposition tăng một mình chưa chứng minh frame bị jank. Với Strong Skipping (mặc định từ Kotlin 2.0.20), tham số unstable không tự động ngăn skip; `@Stable`/`@Immutable` là cam kết tính đúng đắn, không phải cách gắn bừa để tối ưu. Xem [Compose stability](../ui/jetpack-compose.md#strong-skipping).
 
-## Interview Questions
+## 5. Wall Clock Time khác Thread (CPU) Time thế nào?
 
-**Q: What is `StrictMode` and how do you use it?**
-*Answer:* `StrictMode` is a developer tool that detects things you might be doing by accident on the main thread (Disk Reads/Writes, Network operations, slow SQLite access) and brings them to your attention via Logcat, crashing the app, or flashing a red rectangle on the screen. It is initiated inside `Application.onCreate`.
+- **Thread (CPU) Time:** Tổng thời gian CPU thực sự chạy lệnh của thread đó.
+- **Wall Clock Time:** Tổng thời gian thực tế trôi qua từ lúc hàm bắt đầu đến lúc hàm kết thúc.
 
-**Q: In Profiling, what is the difference between Wall Clock time and Thread time?**
-*Answer:* Thread Time is the exact CPU time the thread actively spent executing that specific method. Wall Clock time is the real-world time that passed between the method starting and finishing. If Wall Clock is 10 seconds, but Thread Time is 0.5s, it indicates that your thread was parked or suspended (perhaps waiting on an I/O read or Coroutine suspend) for 9.5 seconds.
-
+Nếu một hàm trên thread có Wall Clock = 10s nhưng Thread Time = 0,5s, nghĩa là thread đó đã bị **block/park hoặc bị OS scheduler tạm nhường CPU** mất 9,5s (do blocking I/O, chờ lock `synchronized`/mutex, gọi `Thread.sleep`/`runBlocking`, hoặc hệ thống quá tải CPU). Lưu ý: **Coroutine `suspend` không park OS thread**; khi gặp điểm suspend, hàm trả về `COROUTINE_SUSPENDED` và giải phóng thread ngay lập tức cho tác vụ khác.
 
 ## Senior: đo trước và sau tối ưu {#senior-measurement}
 
@@ -69,9 +69,9 @@ Chọn một user journey cụ thể: cold startup tới nội dung có thể t�
 
 - Dùng build gần release, cùng thiết bị/dữ liệu/kịch bản; lặp nhiều lần và ghi nhận biến động, nhiệt độ, tác vụ nền.
 - Với Baseline Profile, so sánh compilation mode có/không profile. Đo hành vi thực tế thay vì hứa mức tăng tốc cố định.
-- 120Hz có chu kỳ khoảng 8,3ms, 60Hz khoảng 16,7ms. Trace main thread, RenderThread, GPU và scheduling để tìm deadline bị lỡ.
+- 120Hz có chu kỳ khoảng 8,33ms, 60Hz khoảng 16,67ms. Trace main thread, RenderThread, GPU và scheduling để tìm deadline bị lỡ.
 - Memory tăng cần phân biệt cache, allocation churn và leak. Với leak, tìm retention path tới đối tượng hết vòng đời và kiểm tra lại sau cleanup.
 
 **Bài tập:** sửa allocation trong `onDraw` hoặc ảnh decode quá lớn, rồi đo lại cùng journey. Lưu trace và bảng metric trước/sau để reviewer kiểm tra được.
 
-Nguồn: [Macrobenchmark](https://developer.android.com/topic/performance/benchmarking/macrobenchmark-overview), [tạo Baseline Profiles](https://developer.android.com/topic/performance/baselineprofiles/create-baselineprofile).
+Nguồn: [Macrobenchmark](https://developer.android.com/topic/performance/benchmarking/macrobenchmark-overview), [Baseline Profiles](https://developer.android.com/topic/performance/baselineprofiles/create-baselineprofile), [Perfetto System Tracing](https://developer.android.com/topic/performance/tracing).

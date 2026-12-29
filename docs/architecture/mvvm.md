@@ -44,11 +44,21 @@ class LoginViewModel(private val sessions: Sessions) : ViewModel() {
 
 Set Loading trước launch giúp các action đồng bộ liên tiếp trên main thread thấy thao tác đang chạy. Nếu caller có thể gọi từ nhiều thread, guard này không còn là cơ chế đồng bộ đủ; contract phải cấm hoặc serialize action đúng cách.
 
-## 2. ViewModel không phải nơi giữ View {#lifetime}
+## 2. Scope của ViewModel, `@HiltViewModel` và ranh giới State Holder {#lifetime}
 
-ViewModel có thể sống qua configuration change và bị clear theo owner. Nó không sống qua process death. Không giữ Activity/binding để render sau request; expose state và để UI hiện tại collect theo lifecycle.
+ViewModel sống trong `ViewModelStore` gắn với `ViewModelStoreOwner`, tồn tại qua configuration change và bị clear khi owner kết thúc hẳn (nhưng vẫn mất khi process death). Chọn đúng scope tránh giữ state quá lâu hoặc phải truyền dữ liệu vòng vo:
 
-Application Context không có cùng vấn đề lifetime với Activity Context, nhưng không vì thế mọi ViewModel nên nhận Context. Inject abstraction cần thiết như repository/resource policy ở đúng tầng. Context không mặc nhiên gây leak; leak xuất hiện khi reference sống quá lifetime đối tượng được giữ.
+| Cách khởi tạo | Phạm vi sống | Khi nào dùng |
+| --- | --- | --- |
+| `by viewModels()` | Gắn với 1 Fragment hoặc Activity riêng lẻ | State cục bộ của một màn hình |
+| `by activityViewModels()` | Chia sẻ giữa mọi Fragment trong cùng Activity | State dùng chung toàn màn hình host (như session header, thanh phát nhạc mini) |
+| `by navGraphViewModels(R.id.checkout_graph)` | Chỉ sống trong phạm vi 1 nested Navigation Graph | Luồng nhiều bước (Checkout, Onboarding): tự `onCleared()` ngay khi rời luồng, không sống dai tới hết Activity |
+
+Khi dùng Hilt, `@HiltViewModel` sinh sẵn `ViewModelProvider.Factory` để `by viewModels()` tự tiêm dependency qua constructor (kể cả `SavedStateHandle`) miễn Activity/Fragment gắn `@AndroidEntryPoint`.
+
+**Tránh "God ViewModel":** ViewModel là screen-level state holder, không phải nơi gom mọi logic. Logic thuần UI không liên quan nghiệp vụ (ví dụ trạng thái drawer, scroll state, format nhỏ trong Compose) có thể đặt ở plain state holder (`remember { ... }`), còn rule nghiệp vụ dùng lại nhiều màn hình đưa xuống UseCase/Domain.
+
+Không giữ Activity/View/binding trong ViewModel để render sau request; hãy expose state và để UI hiện tại collect theo lifecycle. Application Context không có cùng vấn đề lifetime với Activity Context, nhưng không vì thế mọi ViewModel nên nhận Context: inject abstraction cần thiết (repository, resource provider) ở đúng tầng. Context không mặc nhiên gây leak; leak xuất hiện khi reference sống quá lifetime đối tượng được giữ.
 
 ## 3. Kết quả, navigation và error
 

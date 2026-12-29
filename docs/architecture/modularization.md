@@ -16,7 +16,11 @@ Một graph minh họa:
 :app → :data:orders     → :core:orders-api
 ```
 
-`:app` là composition root ghép implementation. Checkout không phụ thuộc UI của Catalog chỉ để nhận một product ID. Contract navigation/data có thể đặt ở boundary nhỏ phù hợp; đừng biến `core:utils` thành module chứa mọi thứ và mọi dependency.
+`:app` là composition root ghép implementation. Checkout không phụ thuộc UI của Catalog chỉ để nhận một product ID. Contract navigation/data đặt ở module `:api` nhỏ để hai feature không kéo nhau vào **circular dependency** (phụ thuộc vòng); đừng biến `core:utils` thành thùng chứa mọi thứ và mọi dependency.
+
+**Chia theo Feature vs chia theo Layer:**
+- **Theo layer thuần (`:presentation`, `:domain`, `:data`):** Dễ bắt đầu ở app nhỏ, nhưng khi app lớn mọi team đụng chung cùng các module lớn, sửa 1 màn hình trong `:presentation` kéo theo compile lại toàn bộ màn hình khác.
+- **Theo feature (`:feature:checkout`, `:feature:catalog`) kết hợp tách `:api` / `:impl`:** Ranh giới ownership rõ ràng, Gradle compile song song được các feature độc lập. Khi `:feature:checkout` chỉ phụ thuộc `:core:orders-api` (interface + model gọn) thay vì `:data:orders` (implementation), sửa logic bên trong `:data:orders` không làm compile lại `:feature:checkout` (tránh ABI ripple).
 
 Với logic không cần Android API/resource, cân nhắc Kotlin/JVM module để giảm overhead. Một feature không nhất thiết là dynamic feature; Play Feature Delivery cần cấu hình và yêu cầu riêng.
 
@@ -32,7 +36,7 @@ Kotlin `internal` giới hạn theo module biên dịch; nó khác việc Gradle
 
 DI nghĩa là object nhận dependency thay vì tự tạo chúng. Constructor injection thường đủ để test class bằng fake; không cần Hilt cho mọi hàm thuần túy.
 
-Hilt/Dagger cung cấp graph và lifecycle integration cụ thể. Scope phải khớp lifetime: singleton không giữ Activity/View; dependency của ViewModel không được capture View cũ qua callback. Runtime DI hoặc cơ chế compile-time có tradeoff khác nhau; đo startup/build và đánh giá validation/tooling của phiên bản dùng thực tế thay vì khẳng định một framework luôn nhanh hơn.
+Hilt được xây dựng trên nền Dagger nhưng chuẩn hóa sẵn các component theo vòng đời Android (`SingletonComponent`, `ActivityRetainedComponent`, `ViewModelComponent`, `ActivityComponent`, `FragmentComponent`), giúp giảm boilerplate tự nối `Subcomponent` như Dagger thuần. Scope phải khớp lifetime: `@Singleton` không giữ Activity/View; dependency của `ViewModel` không capture View cũ qua callback; và ưu tiên `@Binds` thay cho `@Provides` khi chỉ nối interface với implementation (giảm code sinh thêm). Runtime DI (như Koin) và compile-time DI (Hilt/Dagger) có tradeoff khác nhau về thời gian build, phát hiện lỗi thiếu binding lúc compile vs runtime và overhead startup; hãy đo thực tế trên project của bạn thay vì mặc định một framework luôn nhanh hơn.
 
 ```kotlin
 class CalculateTotal(private val prices: PriceCatalog) {

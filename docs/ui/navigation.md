@@ -1,67 +1,89 @@
-# Jetpack Navigation Component
+---
+title: Jetpack Navigation
+---
 
-The Jetpack Navigation Component simplifies navigating between destinations in an Android app, whether they are Fragments, Activities, or Composables. It handles back stack management, deep linking, and argument passing safely.
+# Jetpack Navigation
 
-## Key Concepts
+Jetpack Navigation quản lý luồng chuyển màn hình, Back Stack và Deep Link trong kiến trúc Single-Activity (cả Fragment lẫn Jetpack Compose).
 
-### 1. Navigation Graph
-An XML resource (in traditional Android) or a DSL build block (in Compose) that maps out all possible screens (destinations) and the connections (actions) between them.
+## 1. Type-Safe Routing trong Navigation 2.8+
 
-### 2. NavHost
-An empty container that displays destinations from the graph as users navigate through your app.
-- For Fragments: `NavHostFragment` in XML.
-- For Compose: `NavHost` composable.
+Trước bản 2.8, Navigation Compose dùng route dạng chuỗi (`"profile/{userId}"`), rất dễ gõ sai tên tham số hoặc lệch kiểu lúc runtime. Từ **Navigation 2.8.0+**, ta định nghĩa route bằng Kotlin Serialization (`@Serializable`) để compiler kiểm tra kiểu ngay lúc biên dịch:
 
-### 3. NavController
-The object that manages app navigation within a `NavHost`. You call `navigate()` on this object.
-
-## Passing Data (Type Safety)
-
-### Safe Args (XML/Fragments)
-Generates simple object and builder classes for type-safe navigation and access to any associated arguments.
 ```kotlin
-// Sending
-val action = HomeFragmentDirections.actionHomeToDetail(itemId = 123)
-findNavController().navigate(action)
+@Serializable
+data object Home
 
-// Receiving
-val args: DetailFragmentArgs by navArgs()
-val item = args.itemId
-```
+@Serializable
+data class UserProfile(val userId: String)
 
-### Type-Safe Routing (Navigation 2.8.0+)
-Các type-safe APIs của Navigation 2.8.0+ dùng Kotlin Serialization; đây là khả năng của thư viện, không yêu cầu Android 14+. You define routes as Data Objects or Data Classes.
-```kotlin
-@Serializable object Home
-@Serializable data class UserProfile(val userId: String)
-
-// Navigating
-navController.navigate(UserProfile(userId = "123"))
-
-// Receiving in NavHost graph builder
-composable<UserProfile> { backStackEntry ->
-    val profile: UserProfile = backStackEntry.toRoute()
-    ProfileScreen(userId = profile.userId)
+@Composable
+fun AppNavHost(navController: NavHostController) {
+    NavHost(navController = navController, startDestination = Home) {
+        composable<Home> {
+            HomeScreen(
+                onOpenProfile = { id -> navController.navigate(UserProfile(id)) },
+            )
+        }
+        composable<UserProfile>(
+            deepLinks = listOf(navDeepLink<UserProfile>(basePath = "https://example.com/user")),
+        ) { backStackEntry ->
+            val route: UserProfile = backStackEntry.toRoute()
+            ProfileScreen(userId = route.userId)
+        }
+    }
 }
 ```
 
-## Deep Linking
-Navigation component allows seamless integration of Deep Links.
-- Explicit Deep Links (often from notifications).
-- Implicit Deep Links (triggered by URLs).
-You simply define `<deepLink>` tags in XML or `deepLink = listOf(...)` in Compose routing.
+*(Chú ý tên tham số là **`deepLinks = listOf(...)`** ở dạng số nhiều, không phải `deepLink`.)*
 
-## Best Practices
-1. **Never pass large objects:** Don't pass full data classes through navigation arguments (they have size limits and cause crashes). Pass an ID, and let the destination screen's ViewModel fetch the object from the database or repository.
-2. **Single source of truth for NavController:** Keep the `NavController` hoisted near the top of your composable hierarchy to easily pass navigation testing logic.
+Ưu điểm lớn nhất của `toRoute<T>()` là có thể đọc thẳng trong **`ViewModel`** thông qua `SavedStateHandle`, tách sạch logic đọc tham số khỏi tầng UI:
 
-## Interview Questions
+```kotlin
+class ProfileViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
+    private val route = savedStateHandle.toRoute<UserProfile>()
+    val userId: String = route.userId
+}
+```
 
-**Q: How does Jetpack Navigation handle the Back Stack?**
-*Answer:* By default, the `NavController` maintains a robust back stack. `navigate()` pushes a destination onto the stack. When the user hits the system back button, `popBackStack()` is called automatically. You can also manipulate the stack directly, like using `popUpTo` (to clear intermediate screens, e.g., clearing checkout flows after purchase confirmation) and `inclusive = true`.
+Với kiểu custom phức tạp hơn primitive/String (như object lồng nhau), cần cung cấp thêm `typeMap` với `NavType` tùy biến. Tuy nhiên chỉ nên truyền ID hoặc tham số nhỏ qua route, không nhồi object lớn vì dữ liệu vẫn đi qua `SavedStateHandle`/`Bundle` (dễ dính giới hạn Binder ~1MB và làm dữ liệu nhanh cũ).
 
-**Q: What happens if you try to pass a large Bitmap or List of objects via Safe Args or standard Intents?**
-*Answer:* You will trigger a `TransactionTooLargeException`. The Android IPC maximum buffer size is slightly under 1MB, shared across all active transactions. You should only pass identifiers (like database IDs) and query the data locally.
+## 2. Quản lý Back Stack và Multiple Back Stacks
 
+Các thao tác điều hướng hay dùng thực tế:
 
-Đọc thêm: [Navigation release notes](https://developer.android.com/jetpack/androidx/releases/navigation#2.8.0), [external links và authorization](../security/permissions-components.md#app-links).
+- **Chống double-click mở 2 màn giống nhau:** dùng `launchSingleTop = true`.
+- **Xóa màn Login sau khi đăng nhập thành công:** dùng `popUpTo` kết hợp `inclusive = true`:
+
+```kotlin
+navController.navigate(Home) {
+    popUpTo<Login> { inclusive = true }
+    launchSingleTop = true
+}
+```
+
+- **Multiple Back Stacks cho Bottom Navigation:** giữ nguyên trạng thái và Back Stack riêng của từng tab bằng bộ 3 `saveState` + `launchSingleTop` + `restoreState`:
+
+```kotlin
+navController.navigate(tabRoute) {
+    popUpTo(navController.graph.findStartDestination().id) {
+        saveState = true
+    }
+    launchSingleTop = true
+    restoreState = true
+}
+```
+
+## 3. Nested Navigation Graph và Scope của ViewModel
+
+Gom một luồng nhiều bước (như Checkout gồm Giỏ hàng -> Địa chỉ -> Thanh toán) vào một **Nested Navigation Graph** giúp:
+- Scope một `ViewModel` chung cho đúng luồng đó (`by navGraphViewModels(...)` ở Fragment hoặc `hiltViewModel(parentEntry)` ở Compose).
+- Ngay khi người dùng hoàn tất hoặc thoát khỏi luồng Checkout, `ViewModel` tự động `onCleared()` giải phóng RAM, không sống dai tới tận lúc đóng Activity.
+
+## 4. Nguyên tắc tách phụ thuộc, Deep Link và Predictive Back
+
+- **Không truyền `NavController` xuống Screen composable con:** chỉ đặt `NavController` ở tầng `NavHost` và truyền event lambda xuống màn hình con (`onUserClick: (String) -> Unit`). Cách này giúp Screen dễ viết Preview, dễ test độc lập và dễ dùng trong kiến trúc multi-module.
+- **Deep Link là input từ bên ngoài:** dù dùng App Links đã xác minh, luôn kiểm tra định dạng tham số và quyền truy cập (authorization) ở tầng dữ liệu/backend, không tin nguyên tham số trong URI (xem [Permissions và App Links](../security/permissions-components.md#app-links)).
+- **Predictive Back (Android 13/14+):** Navigation hỗ trợ animation vuốt back xem trước; tránh giữ `OnBackPressedCallback(isEnabled = true)` chặn mọi lúc nếu không thực sự cần chặn (xem chi tiết tại [Activity & Fragment](../android-core/activity-fragment.md)).
+
+Tham khảo: [Navigation Compose](https://developer.android.com/develop/ui/compose/navigation), [Navigation 2.8 release notes](https://developer.android.com/jetpack/androidx/releases/navigation#2.8.0).

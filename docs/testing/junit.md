@@ -4,7 +4,9 @@ title: Unit test, scheduler và state transition
 
 # Unit test có contract và lịch chạy rõ ràng
 
-Local JVM tests phù hợp pure logic/state transformation không cần thiết bị. Khi code phụ thuộc Android API hoặc lifecycle, cần fake/abstraction, môi trường hỗ trợ hoặc instrumented test đúng boundary. Chọn runner JUnit theo toolchain/source set được hỗ trợ; không coi số phiên bản mới hơn tự giải quyết integration.
+Local JVM tests phù hợp pure logic/state transformation không cần thiết bị. Khi code phụ thuộc Android API hoặc lifecycle, cần fake/abstraction, **Robolectric** (mô phỏng Android framework trên JVM cho `Uri`, `Parcelable`, `SavedStateHandle`, Room in-memory) hoặc instrumented test đúng boundary.
+
+Về runner: **JUnit 4** dùng `@Rule` (`MainDispatcherRule`, Compose UI rule) và vẫn phổ biến ở `androidTest`; **JUnit 5 (Jupiter)** dùng `@ExtendWith`, `@Nested`, `@ParameterizedTest` gọn hơn cho local JVM tests (chạy chung với JUnit 4 qua `junit-vintage-engine` nếu cần). Không coi số phiên bản mới hơn tự giải quyết integration.
 
 ## 1. Arrange, Act, Assert
 
@@ -54,13 +56,13 @@ class CounterViewModelTest {
 }
 ```
 
-Imports cần lấy từ JUnit, JUnit rules/runner và kotlinx.coroutines tương ứng. Không có infinite collector trong ví dụ; với ViewModel có job dài phải kết thúc owner/scope do test tạo. Test dùng cùng dispatcher/scheduler, không đo thời gian thật bằng sleep.
+Imports cần lấy từ JUnit4 và `kotlinx.coroutines.test` tương ứng. Khi `Dispatchers.setMain(dispatcher)` đã đặt một `TestDispatcher`, `runTest` tự kế thừa chung `TestCoroutineScheduler` với nó; nhưng nếu tự khởi tạo thêm `StandardTestDispatcher()` mới mà quên truyền `testScheduler`, hai scheduler sẽ chạy lệch nhau. Không có infinite collector trong ví dụ; với ViewModel có job dài phải kết thúc owner/scope do test tạo. Test dùng cùng dispatcher/scheduler, không đo thời gian thật bằng sleep.
 
 ## 3. runTest không điều khiển mọi thời gian
 
 Delay trong code chạy trên TestDispatcher dùng cùng scheduler có thể được tiến bằng virtual time. Code hardcode IO/Default thật hoặc gọi clock/network thật không tự chuyển sang scheduler đó. `advanceUntilIdle()` không phải “đợi toàn bộ ứng dụng xong” cho mọi nguồn async.
 
-Với stateIn(WhileSubscribed), cần subscriber để upstream bắt đầu. Nếu contract cần xác nhận Loading trung gian, fake nên cho phép giữ request chưa hoàn tất; assert state cuối quá sớm có thể bỏ sót lỗi transition.
+Với `stateIn(WhileSubscribed)`, cần subscriber để upstream bắt đầu. Nếu contract cần xác nhận Loading trung gian, fake nên cho phép giữ request chưa hoàn tất; assert state cuối quá sớm có thể bỏ sót lỗi transition.
 
 ## 4. Test behavior thay vì cấu trúc nội bộ
 

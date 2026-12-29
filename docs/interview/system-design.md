@@ -33,7 +33,7 @@ UI ← Flow/PagingSource từ local database
 
 Có thể dùng socket/SSE cho realtime khi app/session cho phép, hoặc polling theo yêu cầu đơn giản hơn. Chọn theo latency, battery, backend và reconnect complexity. Không giữ socket vô hạn trong Worker; worker phù hợp tác vụ hữu hạn đọc pending work và reconcile theo contract.
 
-FCM là tín hiệu/notification theo delivery/background restrictions, không phải cam kết app được đánh thức để chạy tùy ý. Luôn có cơ chế tải lại dữ liệu missed sau reconnect; không dùng push như database hoặc kỳ vọng mọi message push đến đúng thứ tự.
+FCM là tín hiệu/notification theo delivery/background restrictions, không phải cam kết app được đánh thức để chạy tùy ý. Phân biệt rõ payload: `notification payload` khi app ở background sẽ do hệ thống tự hiển thị mà không gọi `onMessageReceived()`, còn `data payload` đi qua `onMessageReceived()` để app tự lọc theo session/account hoặc dựng notification tùy biến (vẫn chịu Doze và quota). Luôn có cơ chế tải lại dữ liệu missed sau reconnect; không dùng push như database hoặc kỳ vọng mọi message push đến đúng thứ tự.
 
 Phân biệt server-assigned ordering, local pending ordering và dedup identity. Timestamp của thiết bị không tự tạo total order đáng tin cậy giữa nhiều client. Nếu hỗ trợ edit/delete, version/tombstone/conflict policy phải được định nghĩa.
 

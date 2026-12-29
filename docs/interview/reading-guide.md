@@ -27,6 +27,7 @@ Trang này nối [bộ câu hỏi phỏng vấn](./android-questions.md) với b
 
 - [Networking: lỗi, retry và token refresh](../data/retrofit.md): phân biệt unknown outcome, request body, authentication và session race.
 - [Security model](../security/security-model.md) và [permissions/components](../security/permissions-components.md): credential, trust boundary, external input và log policy.
+- [Phỏng vấn Android Banking & Fintech](./banking-fintech.md): BiometricPrompt + CryptoObject, Play Integrity, Tapjacking/Accessibility, SSL Pinning, tiền tệ, chống double-transfer, Smart OTP và eKYC/NFC.
 - [Test strategy](../testing/test-strategy.md): chọn đúng boundary cho SQL, HTTP, lifecycle, timing và release.
 - [Capstone chat offline](./senior-capstone.md): kết nối các bài vào một thiết kế có thể review và kiểm chứng.
 
