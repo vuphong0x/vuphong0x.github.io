@@ -1,107 +1,67 @@
+---
+title: Data Class
+sidebar_position: 4
+---
+
 # Data Class
 
-Data class là một lớp được thiết kế để chứa dữ liệu. Compiler sẽ tự động sinh ra các phương thức như `equals()`, `hashCode()`, `toString()`, `copy()`, `componentN()`*.* Điều này giúp giảm lượng boilerplate code khi mục đích chính của nó là để lưu trữ và quản lý dữ liệu.
+`data class` được tạo ra để chứa dữ liệu. Compiler tự sinh sẵn `equals()`, `hashCode()`, `toString()`, `copy()` và `componentN()`, giúp bỏ qua rất nhiều boilerplate code.
 
-## **1. Data Class phải đáp ứng các điều kiện sau:**
+## 1. Điều kiện khai báo Data Class
 
-Primary constructor phải có ít nhất một tham số.
+Một `data class` phải thỏa các điều kiện sau:
+- Primary constructor phải có ít nhất 1 tham số.
+- Mọi tham số trong primary constructor phải khai báo `val` hoặc `var`.
+- Không thể là `abstract`, `open`, `sealed` hoặc `inner` (nó mặc định là `final`).
 
-Tất cả các tham số của primary constructor phải được đánh dấu là val hoặc var.
+Dù không thể làm class cha (`open`), `data class` vẫn kế thừa được class khác (`open` / `abstract` / `sealed class`) và implement `interface` bình thường.
 
-Data class không thể là abstract, open, sealed, hoặc inner.
+## 2. Tại sao tham số primary constructor phải là `val` hoặc `var`?
 
-\=> Vì những điều kiện này mà data class không thể thay thế cho class thông thường.
+Nếu không có `val`/`var`, tham số trong constructor chỉ là tham số tạm, chỉ dùng được trong khối `init` và khởi tạo field, không tồn tại thành property của object. Vì `equals()`, `hashCode()`, `toString()`, `copy()` và `componentN()` đều cần đọc dữ liệu từ các property của object, compiler buộc tham số primary constructor phải là `val` hoặc `var` để sinh backing field cùng getter/setter.
 
-## **2. Hàm copy()**&#x20;
+Dưới góc nhìn Java Bytecode, `data class User(val name: String, val age: Int)` tương đương với:
 
-Trong Java Bytecode, nó sẽ có dạng như sau:
-
-```
-// Data class User(val name: String, val age: Int)
-fun copy(name: String = this.name, age: Int = this.age) = User(name, age)
-```
-
-**Nguyên lý:** Hàm `copy()` chỉ tạo ra một bản sao "nông" (**Shallow Copy**), tức là tạo ra một object mới trên bộ nhớ Heap **nhưng** các thuộc tính bên trong (nested object) thì vẫn trỏ đến reference cũ. Hệ quả là nếu 1 trong 2 object thay đổi sẽ làm object còn lại thay đổi theo.
-
-## **3. Tại sao các tham số trong primary constructor phải là val hoặc var?**
-
-Vì Kotlin dùng primary constructor để tự tạo ra các hàm như `equals()`, `hashCode()`, `toString()`, `copy()`, `componentN()` và những hàm này đều cần truy cập property của object. Nếu không có `var/val` các tham số trong constructor chỉ được coi là tham số tạm thời, chỉ tồn tại trong `init` block. Bằng cách dùng `var/val`, những tham số này sẽ trở thành **Properties** của object - tức là chúng được lưu trữ dưới dạng các trường (**fields**) và có thể được truy cập thông qua getter/setter.
-
-Demo khi code được compile thành Java Bytecode:
-
-&#x20;**Class thông thường**
-
-```
-// class User(name: String, age: Int)
+```java
 public final class User {
-    public User(String name, int age) {
-        // Các tham số chỉ xuất hiện ở đây, không thể dùng cho logic của class
-    }
-}
-```
-
-**Data class**
-
-```
-// data class User(val name: String, val age: Int)
-public final class User {
-
     private final String name;
     private final int age;
 
-    // Constructor
     public User(String name, int age) {
         this.name = name;
         this.age = age;
     }
 
-    // Getter
-    public final String getName() {
-        return name;
-    }
+    public final String getName() { return name; }
+    public final int getAge() { return age; }
 
-    public final int getAge() {
-        return age;
-    }
+    public final String component1() { return name; }
+    public final int component2() { return age; }
 
-    // copy()
     public final User copy(String name, int age) {
         return new User(name, age);
     }
 
-    // copy$default (hỗ trợ default params)
+    // Hỗ trợ gọi copy() với default arguments
     public static User copy$default(User user, String name, int age, int mask, Object obj) {
         if ((mask & 1) != 0) name = user.name;
         if ((mask & 2) != 0) age = user.age;
         return user.copy(name, age);
     }
 
-    // componentN (destructuring)
-    public final String component1() {
-        return name;
-    }
-
-    public final int component2() {
-        return age;
-    }
-
-    // equals()
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof User)) return false;
         User other = (User) o;
-        return age == other.age &&
-            java.util.Objects.equals(name, other.name);
+        return age == other.age && Intrinsics.areEqual(name, other.name);
     }
 
-    // hashCode()
     @Override
     public int hashCode() {
-        return java.util.Objects.hash(name, age);
+        return name.hashCode() * 31 + Integer.hashCode(age);
     }
 
-    // toString()
     @Override
     public String toString() {
         return "User(name=" + name + ", age=" + age + ")";
@@ -109,23 +69,70 @@ public final class User {
 }
 ```
 
-## **4. So sánh** `==` **(structural equality) và** `===` **(referential equality) khác nhau như thế nào?**
+## 3. Hàm `copy()` là Shallow Copy
 
-`==`: So sánh nội dung bên trong object
+Hàm `copy()` chỉ sao chép nông (*shallow copy*): nó tạo object `User` mới trên Heap, nhưng các thuộc tính là reference type (như `Address`, `MutableList`) vẫn trỏ về cùng instance cũ. Sửa nội dung object lồng nhau ở bản gốc sẽ làm bản sao đổi theo.
 
-`===`: So sánh địa chỉ ô nhớ
+```kotlin
+data class Cart(val id: String, val items: MutableList<String>)
 
+val cart1 = Cart("1", mutableListOf("Book"))
+val cart2 = cart1.copy()
+
+cart1.items.add("Pen")
+println(cart2.items) // [Book, Pen] vì cả hai cùng trỏ vào 1 MutableList
 ```
-data class User(val name: String, val age: Int)
-val userOriginal = User("Alice", 25)
-val userCopy = userOriginal.copy()
-println(userOriginal == userCopy) // true
-println(userOriginal === userCopy) // false
-println(userOriginal.name == userCopy.name) // true
+
+Khi dùng `data class` làm UI State (ví dụ với `StateFlow` hay Compose), nên dùng read-only `List` và tạo bản sao mới (`items = current.items + "Pen"`) thay vì giữ `MutableList` bên trong `data class`.
+
+## 4. Các lỗi rất hay gặp với Data Class
+
+**a. Property khai báo trong thân class bị bỏ qua**
+
+Compiler chỉ đưa các property trong **primary constructor** vào `equals()`, `hashCode()`, `toString()`, `copy()` và `componentN()`. Mọi property khai báo trong thân class đều không được tính tới:
+
+```kotlin
+data class User(val id: String) {
+    var isSelected: Boolean = false
+}
+
+val u1 = User("1").apply { isSelected = true }
+val u2 = User("1").apply { isSelected = false }
+
+println(u1 == u2)         // true! Dù isSelected khác nhau
+println(u1.copy().isSelected) // false! copy() không sao chép isSelected
 ```
 
-## **5. Có thể override các hàm tự động sinh ra không?**
+Trên Android, lỗi này hay làm `DiffUtil` hoặc `StateFlow` tưởng hai state bằng nhau và bỏ qua không vẽ lại UI.
 
-Có thể override các hàm tự động sinh ra của Data Class, khi đó Kotlin sẽ sử dụng các hàm override thay vì hàm tự động sinh ra. Tuy nhiên các hàm khác vẫn được sinh ra dựa trên tham số ở constructor chính.
+**b. Chứa `Array` (`IntArray`, `ByteArray`, `Array<T>`)**
 
-Trong một số trường hợp, nếu data class chứa dữ liệu nhạy cảm (như mật khẩu) thì nên override lại hàm `toString()` để tránh việc bị lộ thông tin trong log hoặc crash report.
+Với mảng trên JVM, `equals()` mặc định so sánh địa chỉ tham chiếu chứ không so sánh từng phần tử. Hai instance `data class` chứa hai mảng có nội dung giống hệt nhau vẫn trả về `false` khi dùng `==`:
+
+```kotlin
+data class Packet(val bytes: ByteArray)
+
+val p1 = Packet(byteArrayOf(1, 2, 3))
+val p2 = Packet(byteArrayOf(1, 2, 3))
+println(p1 == p2) // false!
+```
+
+Nếu `data class` có thuộc tính là `Array`, phải tự override `equals()` và `hashCode()` bằng `contentEquals()` và `contentHashCode()`, hoặc đổi sang `List` nếu không bắt buộc dùng mảng.
+
+**c. Destructuring (`componentN`) phụ thuộc thứ tự, không phụ thuộc tên**
+
+`val (first, last) = person` thực chất gọi `person.component1()` và `person.component2()`. Nếu sau này đổi thứ tự 2 tham số cùng kiểu `String` trong constructor (`lastName` lên trước `firstName`), code destructuring vẫn compile bình thường nhưng giá trị bị đảo ngược âm thầm.
+
+## 5. `==`, `===` và override hàm tự sinh
+
+Nhờ `equals()` tự sinh theo dữ liệu constructor, `userOriginal == userCopy` trả về `true` còn `userOriginal === userCopy` trả về `false` (xem thêm phân biệt `==` và `===` tại [Kotlin Basics](./basics.md)).
+
+Ta có thể override `equals()`, `hashCode()`, `toString()`. Khi đó compiler dùng bản override thay cho bản tự sinh, còn các hàm không override vẫn sinh dựa trên primary constructor. Một trường hợp rất thực tế là override `toString()` cho các model chứa token, mật khẩu hoặc số thẻ để tránh lộ thông tin nhạy cảm vào log hay Crashlytics:
+
+```kotlin
+data class Credentials(val username: String, val password: String) {
+    override fun toString(): String = "Credentials(username=$username, password=***)"
+}
+```
+
+Tham khảo: [Data classes](https://kotlinlang.org/docs/data-classes.html).

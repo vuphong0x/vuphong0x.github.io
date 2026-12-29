@@ -1,80 +1,74 @@
-# Lateinit Lazy
+---
+title: Lateinit và Lazy
+sidebar_position: 8
+---
 
-`lateinit` và `lazy` đều được sinh ra để giải quyết bài toán **trì hoãn việc khởi tạo**.
+# Lateinit và Lazy
 
-### 1. `lateinit var` (Late Initialization)
+`lateinit` và `by lazy` đều giải quyết bài toán trì hoãn khởi tạo property trên Kotlin để tránh phải khai báo nullable (`?`) rồi lặp lại `?.` hoặc `!!` khắp nơi.
 
-- **Bản chất**: Cho phép khai báo một biến non-null mà không cần khởi tạo ngay trong constructor.
+## 1. `lateinit var`
 
-- **Đặc tính kỹ thuật:**
+`lateinit` là từ khóa ngôn ngữ cho phép khai báo một property non-null mà chưa cần gán giá trị ngay trong constructor (rất hay gặp với Dependency Injection như Hilt/Dagger, `@Before` trong Unit Test, hoặc các thành phần khởi tạo theo lifecycle Android).
 
-  - Chỉ đi kèm với `var`&#x20;
+Các quy tắc bắt buộc của `lateinit`:
+- Chỉ đi với `var`, không dùng được cho `val`.
+- Không dùng cho kiểu nullable (`String?`) và **không dùng cho kiểu nguyên thủy** (`Int`, `Boolean`, `Float`...).
+- Không được khai báo trong primary constructor và không được có custom getter/setter.
 
-  - **Không** hỗ trợ kiểu dữ liệu nguyên thủy (Primitive types như `Int`, `Float`, `Boolean`,...) và không hỗ trợ kiểu Nullable (`String?`, `Object?`)
+**Tại sao `lateinit` không hỗ trợ kiểu nguyên thủy (Primitive)?**
 
-- **Under the hood (Java Bytecode):** Khi khai báo `lateinit var`, Compiler sẽ sinh ra một private field thông thường trong Java. Hàm `getter()/setter()` sẽ tự động được chèn thêm một lệnh check null. Đây là lí do `lateinit` không hỗ trợ Primitive types (các kiểu nguyên thủy), vì các kiểu nguyên thủy trong Java (int, float,..) không thể nhận giá trị null.
+Dưới Java Bytecode, compiler sinh một field `private` bình thường và chèn lệnh kiểm tra `if (field == null)` vào getter; nếu chưa gán giá trị thì ném `UninitializedPropertyAccessException`. Vì kiểu nguyên thủy trên JVM (`int`, `boolean`...) không thể mang giá trị `null` để đánh dấu trạng thái "chưa khởi tạo", nên `lateinit` không hỗ trợ chúng.
 
-```kotlin title="Kotlin"
+```kotlin
 class UserActivity {
     lateinit var userName: String
-    
+
     fun printName() {
-        println(userName)
+        if (::userName.isInitialized) {
+            println(userName)
+        }
     }
 }
 ```
 
+Decompiled Java Bytecode:
+
 ```java
 public final class UserActivity {
-    // 1. Biến thực tế được khai báo là private
     private String userName;
 
-    // 2. Hàm Getter được compiler tự động sinh ra
     @NotNull
     public final String getUserName() {
         String var1 = this.userName;
-        
-        // Null-check được chèn vào mọi lần gọi getter
         if (var1 != null) {
             return var1;
-        } else {
-            // Nếu biến chưa được gán (bằng null), ném ra Exception
-            Intrinsics.throwUninitializedPropertyAccessException("userName");
-            return null;
         }
+        Intrinsics.throwUninitializedPropertyAccessException("userName");
+        return null;
     }
 
-    // 3. Hàm Setter thông thường kèm kiểm tra null đầu vào
     public final void setUserName(@NotNull String var1) {
         Intrinsics.checkNotNullParameter(var1, "<set-?>");
         this.userName = var1;
     }
-
-    public final void printName() {
-        // Lời gọi userName trong Kotlin thực chất là gọi hàm getUserName() trong Java
-        String var1 = this.getUserName();
-        System.out.println(var1);
-    }
 }
 ```
 
-### 2. `lazy` (Lazy Delegation)
+Để tránh crash, ta kiểm tra trước bằng `::userName.isInitialized`. Tuy nhiên biểu thức này chỉ dùng được bên trong cùng class hoặc cùng phạm vi có quyền truy cập vào property đó.
 
-- **Bản chất:** `lazy` không phải là một từ khóa của ngôn ngữ như `lateinit`, nó là một **highger-order function** trả về một đối tượng `Lazy<T>` . Sử dụng nó thông qua cơ chế Delegated Properties (`by`).
+## 2. `by lazy`
 
-- **Đặc tính kỹ thuật:**
+Khác với `lateinit`, `lazy` không phải từ khóa mà là một **higher-order function** trả về object `Lazy<T>`, dùng thông qua cơ chế Property Delegation (`by`).
 
-  - Phải đi kèm với `val`
+- Chỉ đi với `val` (read-only).
+- Khối lambda chạy **1 lần duy nhất** ở lần đọc đầu tiên, sau đó cache lại kết quả cho các lần gọi sau.
+- Hỗ trợ mọi kiểu dữ liệu, kể cả primitive (`Int`, `Boolean`) và nullable (`String?`).
+- Nếu lambda ném **Exception** ở lần gọi đầu, `lazy` **không cache lỗi**: lần đọc tiếp theo lambda sẽ chạy lại.
 
-  - Giá trị được tính toán **một lần duy nhất** ở lần gọi đầu tiên (qua lambda block). Các lần sau sẽ trả về kết quả đã được cache.
+**Dưới Java Bytecode:** Compiler không tạo trực tiếp field `String`, mà tạo một field delegate `private final Lazy databaseUrl$delegate`. Mỗi lần gọi getter đều đi qua `delegate.getValue()`. Do đó `by lazy` có thêm một ít chi phí bộ nhớ cho object `Lazy` (và khóa đồng bộ nếu dùng chế độ mặc định).
 
-  - Hỗ trợ mọi kiểu dữ liệu, bao gồm cả Primitive types và Nullable types.
-
-- **Under the hood (Java Bytecode):**
-
-  Khi dùng `by lazy`, compiler không tạo ra trực tiếp một field chứa giá trị. Thay vào đó nó tạo ra **một đối tượng** `Lazy` **mới.** Hàm `getter()` sẽ gọi đến `lazyObject.getValue()`. Việc này đồng nghĩa với việc tạo thêm một object instance và có chi phí (overhead) về bộ nhớ nhỉnh hơn so với `lateinit`&#x20;
-
-```kotlin showLineNumbers
+```kotlin
 class UserActivity {
     val databaseUrl: String by lazy {
         println("Computing...")
@@ -83,35 +77,60 @@ class UserActivity {
 }
 ```
 
-```java title="Decompiled Java Code" showLineNumbers
+```java
 public final class UserActivity {
-    // 1. Không hề có biến String nào được tạo ra! 
-    // Thay vào đó là một đối tượng Lazy đóng vai trò Delegate (Ủy quyền)
     @NotNull
     private final Lazy databaseUrl$delegate;
 
     public UserActivity() {
-        // 2. Khởi tạo đối tượng Lazy trong Constructor, truyền vào một khối Lambda (Function0)
-        this.databaseUrl$delegate = LazyKt.lazy((Function0)(new Function0() {
-            public final Object invoke() {
-                System.out.println("Computing...");
-                return "https://my-database.com";
-            }
-        }));
+        this.databaseUrl$delegate = LazyKt.lazy((Function0) () -> {
+            System.out.println("Computing...");
+            return "https://my-database.com";
+        });
     }
 
-    // 3. Hàm Getter gọi đến delegate
     @NotNull
     public final String getDatabaseUrl() {
-        Lazy delegate = this.databaseUrl$delegate;
-        // Thực hiện lấy giá trị từ đối tượng Lazy
-        return (String) delegate.getValue();
+        return (String) this.databaseUrl$delegate.getValue();
     }
 }
 ```
 
-### 3. Tại sao phải dùng `lateinit` và `lazy`&#x20;
+## 3. Ba chế độ Thread-safety của `by lazy` (`LazyThreadSafetyMode`)
 
-- `lateinit` : Ép các biến có tính chất phụ thuộc vào Lifecycle (Views, ViewModels, Inject objects) trở thành dạng **Non-null,** giúp code sạch hơn, an toàn hơn và loại bỏ các toán tử dư thừa `?.` hay `!!`
+Đây là chi tiết rất hay bị bỏ qua khi dùng `by lazy` trên Android:
 
-- `lazy` : Có những object rất "nặng" (tốn nhiều CPU và RAM để khởi tạo) như: Database Instance, Gson/Moshi builder, MediaPlayer, hoặc các thuật toán xử lý hình ảnh. Nếu khởi tạo ngay thì có thể sẽ làm app bị khựng và lãng phí tài nguyên, đặc biệt là khi người dùng thậm chí còn chưa dùng đến chức năng đó.
+- **`LazyThreadSafetyMode.SYNCHRONIZED` (mặc định):** Dùng double-checked locking (`synchronized`) để đảm bảo chỉ 1 thread chạy initializer. An toàn đa luồng nhưng có một chút chi phí khóa.
+- **`LazyThreadSafetyMode.PUBLICATION`:** Nhiều thread có thể cùng chạy lambda khởi tạo nếu truy cập đồng thời, nhưng chỉ giá trị trả về đầu tiên được giữ lại và dùng chung.
+- **`LazyThreadSafetyMode.NONE`:** Không đồng bộ hóa, không tốn chi phí lock. **Trên Android UI** (Activity, Fragment, View, vốn chỉ truy cập từ Main thread), nên dùng `by lazy(LazyThreadSafetyMode.NONE) { ... }` cho nhẹ.
+
+```kotlin
+val adapter by lazy(LazyThreadSafetyMode.NONE) { UserAdapter() }
+```
+
+## 4. So sánh nhanh `lateinit` vs `by lazy`
+
+| Tiêu chí | `lateinit` | `by lazy` |
+|----------|------------|-----------|
+| Từ khóa đi kèm | `var` | `val` |
+| Gán lại nhiều lần | Có | Không |
+| Kiểu Primitive (`Int`, `Boolean`...) | Không | Có |
+| Kiểu Nullable (`String?`) | Không | Có |
+| Kiểm tra đã khởi tạo | `::prop.isInitialized` | Không cần (tự khởi tạo khi đọc) |
+| Thread-safety mặc định | Không | Có (`SYNCHRONIZED`) |
+| Chi phí bộ nhớ | 1 field thường + null check | Thêm object `Lazy` + lambda |
+
+## 5. Lỗi thực tế hay gặp với `by lazy` trong Fragment
+
+Không nên dùng `by lazy` để giữ `View` hoặc `ViewBinding` trong **Fragment**:
+
+```kotlin
+// Nguy hiểm trong Fragment!
+private val titleTextView by lazy(LazyThreadSafetyMode.NONE) {
+    requireView().findViewById<TextView>(R.id.title)
+}
+```
+
+Lý do: vòng đời của `Fragment` dài hơn vòng đời `View` của nó. Khi Fragment vào back stack, `onDestroyView()` chạy và View cũ bị hủy, nhưng `by lazy` vẫn cache tham chiếu tới `TextView` cũ đó. Khi quay lại màn hình, View mới được tạo nhưng `titleTextView` vẫn trỏ về View cũ gây memory leak và không cập nhật UI. Với View trong Fragment, nên giữ biến nullable và set `null` trong `onDestroyView()`.
+
+Tham khảo: [Late-initialized properties](https://kotlinlang.org/docs/properties.html#late-initialized-properties-and-variables), [Lazy properties](https://kotlinlang.org/docs/delegated-properties.html#lazy-properties).

@@ -1,56 +1,58 @@
+---
+title: Service
+sidebar_position: 5
+---
+
 # Service
 
-### 1. Service là gì?
+`Service` là một trong 4 component chính của Android, dùng cho các tác vụ chạy ngầm không cần giao diện (phát nhạc, theo dõi vị trí, giữ kết nối dài hạn). Để quyết định khi nào nên dùng Service, WorkManager hay Coroutines, xem bài [Chọn background work](./background-work.md).
 
-Service là 1 trong 4 component chính của Android. Nhiện vụ chính là thực hiện các tác vụ chạy ngầm, kéo dài mà không cần cung cấp UI. Ngay cả khi người dùng chuyển sang ứng dụng khác, Service vẫn có thể tiếp tục chạy.
+## 1. Service mặc định chạy trên Main Thread
 
-Service mặc định chạy trên Main Thread. Do đó, nếu Service thực hiện các tác vụ nặng (như gọi API, truy vấn DB, xử lý file), chúng ta bắt buộc phải quản lý để đưa các tác vụ đó chạy trên Worker Thread (thông qua Coroutines, RxJava,...) để tránh lỗi ARN.
+Service **không tự tạo thread riêng** và cũng không chạy ở process riêng (trừ khi khai báo `android:process`). Toàn bộ callback như `onCreate()`, `onStartCommand()`, `onBind()`, `onDestroy()` đều chạy trên **Main Thread**. Nếu thực hiện tác vụ nặng (đọc file lớn, gọi mạng, truy vấn DB) trực tiếp trong các hàm này, app sẽ dính **ANR** (Application Not Responding).
 
-### 2. Có mấy loại Service?
+Do đó bên trong Service phải tự đưa việc nặng sang worker thread (ví dụ tạo một `CoroutineScope(SupervisorJob() + Dispatchers.IO)` rồi gọi `cancel()` trong `onDestroy()`).
 
-Có 3 loại chính:
+## 2. Ba loại Service
 
-**a. Foreground Service**
+### a. Foreground Service (FGS)
+Dùng cho tác vụ chạy nền mà **người dùng nhận biết được** (phát nhạc tắt màn hình, ghi âm, dẫn đường GPS, gọi thoại).
+- **Bắt buộc hiển thị Notification** liên tục để người dùng biết app đang chạy ngầm.
+- **Android 8 (API 26+):** Khi app ở background, gọi `startService()` bình thường sẽ crash `IllegalStateException`. Phải dùng `startForegroundService()` và gọi `startForeground(id, notification)` trong vài giây đầu, nếu không hệ thống ném `ForegroundServiceDidNotStartInTimeException`.
+- **Android 12 (API 31+):** Chặn khởi chạy Foreground Service từ background (ném `ForegroundServiceStartNotAllowedException`), trừ một số ngoại lệ được phép (như từ tương tác người dùng, Notification click, FCM high-priority...).
+- **Android 14+ (API 34+):** Bắt buộc khai báo **`android:foregroundServiceType`** trong Manifest (ví dụ `mediaPlayback`, `location`, `dataSync`, `shortService`...) kèm quyền tương ứng (`FOREGROUND_SERVICE_LOCATION`...). Một số loại như `shortService` hay `dataSync` (từ Android 15) có giới hạn thời gian chạy tối đa và gọi callback `onTimeout()` để Service tự dừng sạch sẽ.
 
-**Đặc điểm:** Thực hiện một tác vụ mà người dùng có thể nhận biết được nó đang diễn ra
+### b. Background Service
+Chạy các tác vụ người dùng không trực tiếp nhìn thấy. Từ **Android 8.0 (API 26+)** trở đi, hệ thống siết rất chặt Background Service (giết sớm khi app vào nền và chặn khởi chạy từ nền). Với tác vụ đồng bộ, tải lên, nén file cần bền vững qua restart, nên dùng **WorkManager** thay cho Background Service (xem [background-work.md](./background-work.md)).
 
-**Yêu cầu bắt buộc:** Foreground Service phải hiển thị một Notification liên tục để người dùng biết app đang chạy ngầm và tiêu thụ tài nguyên.
+### c. Bound Service
+Hoạt động theo mô hình Client-Server: Activity hoặc app khác gọi `bindService()` để gắn vào Service, gửi lệnh và đọc trạng thái. Có 3 cách giao tiếp tùy phạm vi process:
+- **Local `Binder`:** Client và Service nằm cùng process (nhanh nhất, không tốn IPC).
+- **`Messenger`:** Giao tiếp khác process thông qua `Handler`; các request được xếp hàng xử lý **tuần tự trên 1 thread**, không cần lo đa luồng.
+- **`AIDL`:** Giao tiếp khác process với yêu cầu **xử lý đa luồng song song** qua Binder thread pool (Service phải tự đảm bảo thread-safety).
 
-**Ví dụ:** Ứng dụng nghe nhạc phát nhạc khi tắt màn hình, hoặc ứng dụng đếm bước chân, tracking GPS ghi lại quãng đường di chuyển.
+*(Lưu ý: `IntentService` cũ đã bị deprecated từ API 30; thay bằng `WorkManager` hoặc `Service` kết hợp Coroutines.)*
 
-**b. Background Service**
+## 3. Vòng đời Started, Bound và Hybrid Service
 
-**Đặc điểm:** Thực hiện một tác vụ mà người dùng không trực tiếp nhận biết được.
+- **Started Service (`startService`):** `onCreate()` -> `onStartCommand()` -> chạy cho đến khi tự gọi `stopSelf()` hoặc bên ngoài gọi `stopService()` -> `onDestroy()`.
+- **Bound Service (`bindService`):** `onCreate()` -> `onBind()` -> khi **tất cả** client gọi `unbindService()` -> `onUnbind()` -> `onDestroy()`.
+- **Hybrid Service (vừa Started vừa Bound):** Rất phổ biến với app nghe nhạc. App gọi `startForegroundService()` để nhạc không bị tắt khi người dùng rời màn hình, đồng thời Activity gọi `bindService()` để cập nhật thanh tiến trình và bấm play/pause. Service dạng này chỉ bị hủy khi **cả hai** điều kiện cùng xảy ra: mọi client đã `unbindService()` **và** đã gọi `stopSelf()`/`stopService()`.
 
-**Ví dụ:** Đồng bộ hóa dữ liệu định kỳ, nén file ngầm.
+## 4. Các giá trị trả về của `onStartCommand()`
 
-**Note:** Từ Android 8.0 (API 26), Google đã hạn chế với Background Service nhằm tiết kiệm pin và RAM. Nếu ứng dụng đang chạy ở background mà cố gắng chạy một Background Service thì hệ thống sẽ ném ra một `IllegalStateException`.
+Giá trị trả về quyết định hành vi của hệ thống nếu tiến trình chứa Service bị OS kill do thiếu RAM:
 
-- Google khuyến cáo sử dụng WorkManager cho các tác vụ cần đảm bảo thực thi.
+- **`START_NOT_STICKY`:** Hệ thống **không** tự khởi động lại Service trừ khi có Intent mới gửi tới. Hợp với tác vụ định kỳ hoặc tác vụ sẽ tự chạy lại ở lần đồng bộ sau.
+- **`START_STICKY`:** Hệ thống cố khởi động lại Service khi có đủ bộ nhớ, nhưng `intent` truyền vào `onStartCommand()` lúc này có thể là **`null`** (phải luôn xử lý `intent == null`). Hợp với Service tự duy trì trạng thái (như phát nhạc chờ lệnh).
+- **`START_REDELIVER_INTENT`:** Khởi động lại Service và **truyền lại đúng `Intent` cuối cùng** chưa hoàn thành trước khi bị kill. Hợp với tác vụ cần hoàn tất đúng công việc theo Intent đầu vào (như tải một file cụ thể).
 
-**c. Bound Service**
+## 5. Tại sao không nên so sánh ngang hàng Service với Thread?
 
-**Đặc điểm:** Cung cấp mô hình Client-Server. Service này cho phép các component khác (như Activity, Fragment) bind (ràng buộc) vào nó để gửi yêu cầu, nhận kết quả, hoặc thậm chí thực hiện giao tiếp liên tiến trình (IPC - Interprocess Communication) thông qua `AIDL`.
+- **Service là một Android Component:** Nó khai báo với hệ điều hành rằng app đang làm một việc quan trọng dù không có UI hiển thị. Nhờ đó OS biết để giữ mức độ ưu tiên process cao hơn (đặc biệt là Foreground Service) và quản lý qua vòng đời chuẩn (`onCreate`, `onStartCommand`, `onDestroy`).
+- **Thread chỉ là đơn vị thực thi (execution unit):** OS Android không gắn vòng đời Component vào một `Thread` trần. Nếu bạn chỉ tạo `Thread` trong Activity rồi user rời app, tiến trình rất dễ bị hệ thống xem là process rảnh (cached process) và kill ngay khi thiếu RAM, còn bản thân `Thread` đó có thể leak Activity nếu giữ tham chiếu ngầm.
 
-**Vòng đời:** Nó sống dựa trên các component bind vào nó. Khi tất cả các client đã unbind, hệ thống sẽ tự hủy Bound Service này.
-
-**Ví dụ:** Activity muốn kết nối với Service đang phát nhạc để lấy thông tin bài hát hiện tại, cập nhật thanh tiến trình, hoặc ra lệnh play/pause.
-
-Các giá trị trả về trong `onStartCommand()`
-
-START\_NOT\_STICKY: Hệ thống sẽ **không** khởi động lại Service trừ khi có các Intent mới đang chờ được gửi tới.
-
-START\_STICKY: Hệ thống **sẽ** khởi động lại Service, nhưng intent truyền vào hàm `onStartCommand()` sẽ là `null`.
-
-START\_REDELIVER\_INTENT: Hệ thống **sẽ** khởi động lại Service và truyền lại đúng cái `Intent` cuối cùng mà Service nhận được trước khi bị kill.
-
-Và một số giá trị khác nữa
-
-### **Có nên so sánh Service với một Thread hay không?**{#_5-co-nen-so-sanh-service-voi-mot-thread-hay-khong-5}
-
-- **Service là một Android Component:** Nó đại diện cho *mong muốn* của ứng dụng muốn thực hiện một tác vụ chạy nền (background operation) hoặc cung cấp tính năng cho app khác. Service có vòng đời (Lifecycle) rõ ràng (`onCreate`, `onStartCommand`, `onDestroy`) và được **Hệ điều hành Android (OS) quản lý**.
-
-- **Thread là đơn vị thực thi của Hệ điều hành (OS Execution Unit):** Nó dùng để xử lý các tác vụ đồng thời (concurrency) để không làm đơ giao diện. Thread hoàn toàn "mù tịt" về vòng đời của Android Component. Khi bạn khởi tạo một `Thread`, Android OS không hề biết Thread đó đang làm gì hay có quan trọng không.
+Tham khảo: [Services overview](https://developer.android.com/guide/components/services), [Bound services](https://developer.android.com/guide/components/bound-services), [Foreground service types](https://developer.android.com/develop/background-work/services/fgs/service-types).
 
 ## Đọc sâu và thực hành
 

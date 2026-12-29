@@ -1,168 +1,133 @@
+---
+title: Inline Function
+sidebar_position: 7
+---
+
 # Inline Function
 
-Inline function được sinh ra để tối ưu hiệu suất khi sử dụng higher-order function nhận lambda làm tham số. Khi truyền Lambda vào một Higher-order function, dưới góc nhìn của Java Bytecode, Kotlin sẽ tự động tạo ra một object (FunctionX) để chứa đoạn code lambda đó. Nếu hàm này được gọi liên tục (vd: trong một vòng lặp), hàng ngàn object rác sẽ được tạo ra, gây áp lực cho Garbage Collector (GC), dẫn đến giảm hiệu năng (Jank/Lag).
+Khi truyền một lambda vào higher-order function bình thường (nhất là **capturing lambda** dùng biến cục bộ bên ngoài), ở Java Bytecode Kotlin phải cấp phát một object `FunctionN` để gói đoạn code đó (xem thêm mục Lambdas ở [Kotlin Basics](./basics.md)). Nếu hàm chạy trong vòng lặp hoặc gọi liên tục, việc tạo nhiều object ngắn hạn sẽ gây áp lực lên Garbage Collector. `inline` ra đời để loại bỏ chi phí này và mở ra hai tính năng đặc biệt: **non-local return** và **`reified` type parameter**.
 
-### 1. `inline`&#x20;
+## 1. `inline` hoạt động như thế nào?
 
-**Bản chất**: Khi đặt `inline` trước function, trình biên dịch sẽ copy toàn bộ nội dung của hàm này vào nơi gọi hàm
+Khi gắn `inline` trước hàm, compiler sẽ chép thẳng thân hàm và thân các lambda truyền vào ngay tại chỗ gọi, không phát sinh lời gọi hàm hay tạo object `FunctionN`.
 
-**Ưu điểm**: Loại bỏ chi phí khởi tạo object (Zero overhead) và chi phí gọi hàm.
-
-**Nhược điểm:**
-
-- Tốn bộ nhớ Stack nếu hàm chứa nhiều biến cục bộ
-
-- Tăng kích thước file class vì code dài ra
-
-- Nếu dùng nhiều sẽ làm giảm tốc độ truy cập bộ nhớ đệm
-
-**Dùng khi nào:**
-
-- Dùng khi cần tối ưu hiệu suất
-
-- Các hàm ngắn, được dùng nhiều lần
-
-**Không nên dùng khi nào:**
-
-- Khi code của hàm quá lớn, chứa nhiều logic phức tạp
-
-- Hàm khởi tạo
-
-- Hàm trừu tượng
-
-```kotlin title="Kotlin" showLineNumbers
-// Khai báo hàm inline
+```kotlin
 inline fun measureTime(block: () -> Unit) {
     val start = System.currentTimeMillis()
-    block() // Mã của lambda sẽ được thế trực tiếp vào đây
-    println("Time: ${System.currentTimeMillis() - start}")
+    block()
+    println("Time: ${System.currentTimeMillis() - start}ms")
 }
 
-// Khi sử dụng:
 fun doWork() {
     measureTime {
-        println("Working...") 
+        println("Working...")
     }
 }
 ```
 
-```kotlin title="Sau khi Compile sẽ thành như này:" showLineNumbers
+Sau khi biên dịch, `doWork()` tương đương với:
+
+```kotlin
 fun doWork() {
     val start = System.currentTimeMillis()
-    println("Working...") // Không có object nào được tạo ra, code được copy trực tiếp!
-    println("Time: ${System.currentTimeMillis() - start}")
+    println("Working...")
+    println("Time: ${System.currentTimeMillis() - start}ms")
 }
 ```
 
-### 2. `noninline`&#x20;
+**Khi nào không nên dùng `inline`?**
+- Hàm thường không có tham số lambda và không có `reified`: JVM JIT compiler vốn đã tự tối ưu inline rất tốt, gắn `inline` không thêm lợi ích gì (compiler Kotlin cũng sẽ báo warning).
+- Hàm dài, chứa nhiều logic phức tạp và được gọi ở nhiều nơi: gây phình kích thước bytecode/APK (**Code Bloat**) và làm giảm hiệu quả CPU instruction cache.
+- Hàm đệ quy trực tiếp hoặc constructor (Kotlin không hỗ trợ `inline` cho constructor).
 
-Bản chất: Khi một function là `iniline` các lambda parameter của nó cũng sẽ bị inline. Nếu không muốn điều này, chúng ta sử dụng`noninline` .
+## 2. `noinline`
 
-Khi nào sử dụng:
+Mặc định khi một hàm là `inline`, toàn bộ tham số lambda của nó đều bị inline. Vì bị inline nên tham số lambda đó không còn tồn tại như một object thật: ta **không thể** gán nó vào biến, lưu vào list, hay truyền nó sang một hàm không-inline khác.
 
-- Muốn gán lambda đó vào một biến
-
-- Truyền lambda đó cho một hàm không phải inline
-
-- Dùng như một object bình thường
+Nếu muốn ngoại trừ một tham số lambda cụ thể để giữ nó lại thành object `FunctionN`, gắn `noinline` trước tham số đó:
 
 ```kotlin
 inline fun executeTasks(task1: () -> Unit, noinline task2: () -> Unit) {
-    task1() // Sẽ được inline (copy-paste)
-    
-    // task2 không bị inline, nó vẫn là 1 object Function0, 
-    // nên ta có thể truyền nó vào hàm khác hoặc gán vào biến.
-    saveTaskForLater(task2) 
+    task1()              // Được copy thẳng vào nơi gọi
+    saveTaskForLater(task2) // Hợp lệ vì task2 vẫn là object Function0
 }
 
-fun saveTaskForLater(task: () -> Unit) { ... }
+fun saveTaskForLater(task: () -> Unit) { /* ... */ }
 ```
 
-### 3. `crossinline`&#x20;
+## 3. `crossinline` và Non-local Return
 
-**Vấn đề (Non-local return):** Nếu gọi `return` bên trong một lambda được `inline`, nó sẽ không chỉ thoát khỏi lambda, mà nó sẽ **thoát luôn cả hàm bên ngoài** (hàm chứa hàm `inline`. Đây gọi là Non-local return.
+**Non-local return là gì?** Với lambda truyền vào hàm `inline`, viết `return` trần bên trong lambda sẽ **thoát luôn khỏi hàm bên ngoài** chứa lời gọi đó (vì code đã được dán thẳng vào thân hàm ngoài). Muốn chỉ thoát khỏi lambda thì phải dùng labeled return (`return@forEach`).
 
-Nếu bên trong hàm `inline`, chúng ta ném lambda đó cho một môi trường thực thi khác (Thread khác, một callback giao diện UI), việc cho phép `return` sẽ làm sập logic hệ thống, vì compiler không biết lúc nào lệnh `return` được gọi.
-
-Bản chất: `crossinline` được dùng khi:
-
-- lambda vẫn cần inline
-
-- nhưng **không cho phép non-local return**
-
+```kotlin
+fun findZero(list: List<Int>) {
+    list.forEach { n -> // forEach là inline function
+        if (n == 0) return // Non-local return: thoát luôn hàm findZero()
+    }
+    println("Không tìm thấy 0")
+}
 ```
+
+Vấn đề xảy ra khi hàm `inline` không gọi lambda trực tiếp mà **đẩy lambda vào một ngữ cảnh thực thi khác** (như `Runnable`, callback `OnClickListener`, hoặc một object ẩn danh). Lúc này lambda sẽ chạy ở thời điểm/ngữ cảnh khác, lệnh `return` thoát hàm ngoài trở nên vô nghĩa nên compiler báo lỗi.
+
+Gắn `crossinline` báo cho compiler: **vẫn inline lambda này, nhưng cấm non-local return bên trong nó**.
+
+```kotlin
 inline fun View.onSafeClick(crossinline action: (View) -> Unit) {
     setOnClickListener { v ->
-        action(v)
+        action(v) // Nếu không có crossinline sẽ lỗi compile
     }
 }
 ```
 
-### 4. Interview Question
+*(Lưu ý nhỏ: ở ví dụ trên, `onSafeClick` và `action` được inline vào bên trong lambda của `setOnClickListener`, nhưng bản thân object `OnClickListener` truyền cho `View` vẫn được tạo bình thường.)*
 
-**Q: Nếu** `inline` **giúp tăng performance tốt như vậy, tại sao chúng ta không thêm từ khóa** `inline` **vào tất cả các hàm trong project?**
+## 4. `reified` Type Parameter
 
-A: Vì hiện tượng **Code Bloat (Phình to mã nguồn)**. Nếu một hàm `inline` quá lớn hoặc chứa quá nhiều logic phức tạp, và nó được gọi ở 100 nơi khác nhau, compiler sẽ phải copy-paste cục code khổng lồ đó ra 100 bản sao. Điều này làm dung lượng file APK/AAB tăng lên chóng mặt và giảm hiệu suất bộ nhớ cache của CPU (Instruction Cache Miss). Chỉ nên dùng `inline` cho các hàm bậc cao (Higher-order functions) ngắn gọn.
+Trên JVM có cơ chế **Type Erasure** (xóa thông tin kiểu generic lúc runtime), nên trong hàm generic thường `fun <T> checkType(item: Any)` ta không thể viết `item is T` hay `T::class.java`.
 
-**Q: Một hàm** `inline` **có thể truy cập các biến hoặc hàm** `private` **trong class của nó không?**
+Khi kết hợp `inline` với `reified` (`inline fun <reified T>`), vì thân hàm được copy thẳng vào từng chỗ gọi, compiler biết chính xác kiểu `T` tại chỗ gọi đó và thay thế `T` bằng class thật (ví dụ `String`).
 
-- **Trả lời:** **Không.** Vì đoạn code của hàm `inline` sẽ được copy sang *một class khác* (nơi nó được gọi). Nếu nó mang theo các tham chiếu `private`, nơi gọi mới sẽ không thể truy cập được và gây lỗi JVM.
+```kotlin
+inline fun <reified T> checkType(item: Any): Boolean = item is T
 
-- Tuy nhiên, ta có thể dùng từ khóa `internal` kết hợp với annotation `@PublishedApi` để lách luật, cho phép hàm inline gọi các logic nội bộ mà không cần public chúng ra ngoài API.
+// Ứng dụng thực tế rất hay gặp trên Android:
+inline fun <reified T : Activity> Context.startActivity() {
+    startActivity(Intent(this, T::class.java))
+}
 
+// Khi gọi: context.startActivity<DetailActivity>()
+// Compiler inline thành: context.startActivity(Intent(context, DetailActivity::class.java))
 ```
-class AuthenticationManager {
-    // Biến private, chỉ dùng nội bộ trong class này
-    private val secretKey = "XYZ_123"
 
-    // BÁO LỖI COMPILE NGAY DÒNG NÀY: 
-    // "Public-API inline function cannot access non-public-API 'secretKey'"
-    inline fun performSecureAction(action: (String) -> Unit) {
-        println("Preparing action...")
-        action(secretKey) 
+**Hai giới hạn của `reified` cần biết:**
+- **Không gọi được từ code Java**, vì Java không có cơ chế inline của Kotlin compiler.
+- Không tự xóa được Type Erasure cho generic lồng nhau: nếu gọi `checkType<List<String>>(x)`, lúc runtime vẫn chỉ kiểm tra được `List<*>` chứ không kiểm tra được phần tử bên trong là `String`.
+
+## 5. Câu hỏi phỏng vấn nhanh
+
+**Q: Tại sao không gắn `inline` cho tất cả hàm trong project?**
+
+Vì **Code Bloat**. Code hàm được nhân bản ở mọi nơi gọi làm tăng dung lượng APK/DEX và giảm tỉ lệ trúng CPU instruction cache. Ngoài ra hàm không có lambda và không có `reified` không hưởng lợi từ `inline` vì JVM JIT đã tự inline lúc chạy.
+
+**Q: Hàm `inline` có truy cập được biến hoặc hàm `private` của class chứa nó không?**
+
+Phụ thuộc vào visibility của chính hàm `inline`:
+- Nếu là **`public` hoặc `protected` inline function**: **Không.** Vì thân hàm có thể bị copy sang một class ở bên ngoài; nơi gọi đó không có quyền truy cập member `private` (sẽ gây lỗi truy cập ở JVM). Nếu muốn giữ ẩn khỏi public API nhưng vẫn cho phép `public inline` gọi, ta đánh dấu member đó là `internal` kèm annotation `@PublishedApi`.
+- Nếu là **`private` inline function**: **Có**, vì nó chỉ được gọi nội bộ trong cùng class.
+
+```kotlin
+class AuthManager {
+    @PublishedApi
+    internal val tokenPrefix = "Bearer "
+
+    private val rawSecret = "XYZ_123"
+
+    inline fun runWithPrefix(action: (String) -> Unit) {
+        action(tokenPrefix) // Hợp lệ nhờ @PublishedApi internal
+        // action(rawSecret) // Lỗi compile: Public-API inline function cannot access non-public-API
     }
 }
 ```
 
-*Lý do:* Giả sử bạn gọi `performSecureAction` từ `MainActivity`. Trình biên dịch sẽ copy dòng `action(secretKey)` dán vào `MainActivity`. Nhưng `MainActivity` làm sao có quyền đọc biến `private secretKey` của `AuthenticationManager`? Do đó, Java Virtual Machine (JVM) sẽ báo lỗi Access Violation. Kotlin compiler ngăn chặn điều này từ trong trứng nước.
-
-**Q: Hãy giải thích khái niệm Reified type parameter. Nó liên quan gì đến** `inline`**?**
-
-**A:** Trong Java/Kotlin, có một giới hạn gọi là *Type Erasure* (Xóa kiểu dữ liệu ở runtime). Ví dụ hàm `fun <T> checkType(item: Any)` sẽ không biết `T` là gì lúc Runtime. Nhưng nếu ta đánh dấu hàm này là `inline` và thêm từ khóa `reified` vào `T` (như `inline fun <reified T> checkType()`), compiler sẽ thay thế chữ `T` bằng chính class thật (VD: `String::class.java`) tại nơi gọi hàm.
-
-```
-// Hàm Generic thông thường kiểm tra xem biến có thuộc kiểu T không
-fun <T> checkType(item: Any) {
-    // BÁO LỖI COMPILE: "Cannot check for instance of erased type: T"
-    if (item is T) { 
-        println("Đúng kiểu rồi!")
-    }
-    
-    // BÁO LỖI COMPILE: "Cannot use 'T' as reified type parameter"
-    val clazz = T::class.java 
-}
-```
-
-Khi dùng `inline` `reified`:
-
-```
-// Bắt buộc phải có 'inline' đi kèm với 'reified'
-inline fun <reified T> checkType(item: Any) {
-    // Hoàn toàn hợp lệ! Không còn lỗi nữa.
-    if (item is T) {
-        println("Item is exactly of type ${T::class.java.simpleName}")
-    } else {
-        println("Item is NOT of type ${T::class.java.simpleName}")
-    }
-}
-
-// Khi sử dụng:
-fun testReified() {
-    val myName: Any = "Android Developer"
-    
-    // Khi bạn gọi dòng này...
-    checkType<String>(myName) 
-}
-```
-
-Khi gọi `checkType<String>(myName)`, trình biên dịch Kotlin sẽ **không** gọi hàm. Thay vào đó, nó copy nội dung hàm `checkType`, và thay tất cả chữ `T` thành `String` trực tiếp vào code của bạn.
+Tham khảo: [Inline functions](https://kotlinlang.org/docs/inline-functions.html).
