@@ -1,142 +1,101 @@
 ---
 title: Kotlin Basics
 sidebar_position: 1
-description: Tổng hợp kiến thức nền tảng cốt lõi của Kotlin (kèm góc nhìn JVM Bytecode, bẫy thực tế và dẫn chứng tài liệu chính thức) dành cho lập trình viên Kotlin/Android.
 ---
 
 # Kotlin Basics
 
-Bài viết tổng hợp các khái niệm nền tảng cốt lõi của Kotlin dưới góc nhìn **JVM Bytecode** và thực chiến Android/phỏng vấn. Với các chủ đề chuyên sâu hơn, xem thêm [Data Class](./data_class.md), [Sealed Class](./sealed_class.md), [Inline Function](./inline_function.md), [Lateinit & Lazy](./lateinit_lazy.md), [Extension Function](./extension_function.md) và [Coroutines](./coroutines.md).
+Ghi chú nhanh các kiến thức cốt lõi của Kotlin kèm bytecode JVM và một số chỗ dễ nhầm khi làm dự án Android. Các chủ đề tách bài riêng: [Data Class](./data_class.md), [Sealed Class](./sealed_class.md), [Inline Function](./inline_function.md), [Lateinit & Lazy](./lateinit_lazy.md), [Extension Function](./extension_function.md), [Coroutines](./coroutines.md).
 
----
+## 1. `val`, `var` và `const val`
 
-## 1. `val` vs `var` vs `const val`
-
-### `val` — Read-only Property (Không phải Immutable)
-- Biến/property **chỉ đọc** (chỉ có `getter`, không có `setter`) — không thể gán lại tham chiếu sau khi khởi tạo.
-- Giá trị có thể được tính toán **tại runtime**.
-- **Lưu ý quan trọng:** `val` là **read-only**, không đồng nghĩa **immutable** (bất biến):
-  1. Nếu `val` có **custom getter**, giá trị trả về vẫn có thể khác nhau sau mỗi lần đọc.
-  2. Nếu `val` trỏ đến một object mutable (như `MutableList`), nội dung bên trong object đó vẫn thay đổi được.
+`val` là biến hoặc property **chỉ đọc** (chỉ có getter, không có setter), giá trị có thể tính tại runtime. Nhưng `val` không đồng nghĩa với bất biến (immutable). Nếu viết custom getter, mỗi lần đọc `val` vẫn có thể ra giá trị khác; còn nếu `val` trỏ tới `MutableList`, phần tử bên trong vẫn thêm bớt được, chỉ có tham chiếu là không gán lại được.
 
 ```kotlin
-val currentTime = System.currentTimeMillis() // Hợp lệ — tính tại runtime
+val currentTime = System.currentTimeMillis()
 
-// 1. Custom getter: val vẫn trả về giá trị khác mỗi lần truy cập
 val now: Long
-    get() = System.currentTimeMillis()
+    get() = System.currentTimeMillis() // Đọc mỗi lúc một khác
 
-// 2. Reference là read-only, nhưng trạng thái object vẫn mutable
 val items = mutableListOf("A", "B")
-items.add("C") // Hợp lệ — không gán lại biến items
-// items = mutableListOf("D") // LỖI COMPILE
+items.add("C") // OK
+// items = mutableListOf("D") // Lỗi compile
 ```
 
-### `var` — Mutable Variable / Property
-- Có cả `getter` và `setter`, cho phép gán lại giá trị sau khi khởi tạo.
+`var` thì có cả getter và setter, gán lại được giá trị sau khi khởi tạo.
 
 ```kotlin
 var counter = 0
-counter = 1 // Hợp lệ
+counter = 1
 ```
 
-### `const val` — Compile-time Constant
-- Giá trị phải được biết **ngay tại thời điểm biên dịch** và **không được có custom getter**.
-- Chỉ áp dụng cho các kiểu **primitive** (`Byte`, `Short`, `Int`, `Long`, `Float`, `Double`, `Boolean`, `Char`) và `String`.
-- Phải được khai báo ở **top-level**, trong `object`, hoặc trong `companion object`.
+`const val` là hằng số **compile-time**. Giá trị phải biết ngay lúc biên dịch, không có custom getter, chỉ áp dụng cho kiểu nguyên thủy (`Byte`, `Short`, `Int`, `Long`, `Float`, `Double`, `Boolean`, `Char`) và `String`, và phải đặt ở top-level, trong `object` hoặc `companion object`.
 
 ```kotlin
-const val MAX_RETRY = 3           // OK — biết lúc compile
-const val API_URL = "https://..." // OK — String literal
-
-// const val time = System.currentTimeMillis() // LỖI — không biết lúc compile
+const val MAX_RETRY = 3
+const val API_URL = "https://..."
+// const val time = System.currentTimeMillis() // Lỗi compile
 ```
 
-**Under the hood (Java Bytecode):**
-- `const val` vẫn sinh ra một field `public static final` (giúp Java hoặc reflection truy cập trực tiếp mà **không cần getter**), đồng thời compiler **inline trực tiếp giá trị** vào mọi nơi gọi lúc compile. *(Lưu ý: nếu một thư viện đổi giá trị `const val` mà module tiêu thụ không recompile, module tiêu thụ vẫn giữ giá trị cũ đã inline.)*
-- `val` (khi là property ở top-level hoặc trong class) sinh ra một `private final` field kèm hàm getter `getXxx()`. *(Biến `val` cục bộ trong hàm chỉ là local variable thông thường, không tạo field hay getter.)*
+**Dưới góc nhìn Java Bytecode:** `const val` vẫn tạo ra một field `public static final` (để Java hoặc reflection đọc trực tiếp, không có getter), đồng thời compiler inline giá trị thẳng vào chỗ gọi lúc compile. Vì bị inline nên nếu thư viện đổi giá trị `const val` mà module gọi không biên dịch lại, nó vẫn giữ giá trị cũ. Còn `val` là property trong class/top-level thì sinh ra field `private final` kèm getter `getXxx()` (riêng `val` cục bộ trong hàm chỉ là biến local bình thường).
 
 ```java
 // const val MAX_RETRY = 3
-// Trong class khai báo vẫn có field public static final:
 public static final int MAX_RETRY = 3;
-// Tại nơi gọi trong Kotlin/Java, compiler inline trực tiếp giá trị:
-int retry = 3; // Không gọi getter
+// Chỗ gọi trong bytecode thay thẳng bằng hằng số:
+int retry = 3;
 
-// val apiUrl = "https://..." (property của class)
+// val apiUrl = "https://..." (property)
 private final String apiUrl = "https://...";
 public final String getApiUrl() { return this.apiUrl; }
 ```
 
-Nguồn: [Properties & Compile-time constants — Kotlin Docs](https://kotlinlang.org/docs/properties.html#compile-time-constants).
+Tham khảo: [Properties & Compile-time constants](https://kotlinlang.org/docs/properties.html#compile-time-constants).
 
----
+## 2. Null Safety và Platform Types
 
-## 2. Null Safety & Platform Types
+Kotlin tách kiểu non-null (`String`) và nullable (`String?`) ngay ở mức compile để chặn phần lớn `NullPointerException`.
 
-Kotlin phân biệt kiểu **non-nullable** và **nullable** ngay trong Type System để phát hiện rủi ro `NullPointerException` (NPE) tại thời điểm biên dịch.
-
-### Nullable Type (`?`)
 ```kotlin
 var name: String = "Kotlin"
-// name = null // LỖI COMPILE — String không chấp nhận null
+// name = null // Lỗi compile
 
 var nullableName: String? = "Kotlin"
-nullableName = null // Hợp lệ — String? chấp nhận null
+nullableName = null // OK
+
+val len1: Int? = nullableName?.length     // Safe call, trả null nếu receiver null
+val city: String? = user?.address?.city   // Gọi chuỗi an toàn
+val len2: Int = nullableName?.length ?: 0 // Elvis cung cấp giá trị mặc định
 ```
 
-### Safe Call (`?.`) & Safe Call Chaining
-Nếu receiver là `null`, biểu thức dừng lại và trả về `null` thay vì ném Exception.
-```kotlin
-val length: Int? = nullableName?.length // null nếu nullableName là null
-val city: String? = user?.address?.city // Chuỗi gọi an toàn
-```
+Elvis `?:` còn đi chung với `return` hoặc `throw` được vì cả hai đều là expression có kiểu `Nothing`:
 
-### Elvis Operator (`?:`)
-Cung cấp giá trị mặc định — hoặc thoát sớm bằng `return`/`throw` (vì trong Kotlin, `return` và `throw` đều là expression có kiểu `Nothing`) — khi vế trái là `null`.
 ```kotlin
-val length: Int = nullableName?.length ?: 0
-
 fun sendNotification(user: User?) {
-    val email = user?.email ?: return // Thoát hàm an toàn nếu null
+    val email = user?.email ?: return
     dispatch(email)
 }
 ```
 
-### Not-null Assertion (`!!`)
-Ép compiler coi giá trị là non-null. **Nếu giá trị là `null` → crash ngay lập tức** với `NullPointerException`.
-```kotlin
-val length: Int = nullableName!!.length // Nguy hiểm — tránh dùng nếu có thể
-```
+Toán tử `!!` ép compiler tin biến khác null. Nếu thực tế là null thì app crash ngay với `NullPointerException`. Trong dự án thực tế nên né `!!`; nếu cần assert một điều kiện không thể null kèm message rõ ràng thì dùng `requireNotNull(x) { "..." }` hoặc `checkNotNull(x) { "..." }`.
 
-> **Quy tắc thực tế:** Hạn chế dùng `!!` tối đa. Khi cần khẳng định một điều kiện bất biến (invariant) kèm thông báo lỗi rõ ràng, ưu tiên `requireNotNull(x) { "..." }` hoặc `checkNotNull(x) { "..." }` thay vì `!!`, hoặc xử lý luồng bằng `?: return` / `?.let {}`.
+**Tại sao viết Kotlin vẫn hay dính NPE khi gọi code Java?**
 
-### Platform Types (`T!`) khi gọi code Java
-Đây là **nguyên nhân gây NPE phổ biến nhất** trong các dự án Kotlin/Android thực tế.
-- Vì Java không bắt buộc khai báo nullability, mọi kiểu trả về từ Java không có annotation (`@Nullable` / `@NotNull`) đều được Kotlin coi là **Platform Type** (hiển thị trên IDE/lỗi biên dịch dưới dạng `String!`, không viết trực tiếp được trong code).
-- Kotlin cho phép gán `String!` vào cả `String` lẫn `String?` mà **không báo lỗi compile**; nếu Java thực tế trả về `null`, chương trình sẽ ném `NullPointerException` tại runtime.
+Do **Platform Types (`T!`)**. Code Java không gắn `@Nullable`/`@NotNull` khi gọi từ Kotlin sẽ có kiểu `String!` (chỉ thấy trong gợi ý IDE hoặc thông báo lỗi, không tự gõ được). Compiler cho phép gán `String!` vào cả `String` lẫn `String?` mà không báo lỗi, nên nếu Java trả về `null` thì crash ngay lúc runtime.
 
 ```kotlin
-// Java: public String getUsername() { return null; } (không có @Nullable)
+// Java: public String getUsername() { return null; }
 val javaRepo = JavaUserRepo()
 
-// Biến có kiểu String! — nếu gán thẳng vào non-null String sẽ crash lúc runtime
-val unsafeName: String = javaRepo.username // NullPointerException tại runtime!
-
-// An toàn hơn: chủ động khai báo kiểu nullable khi gọi API Java không rõ nullability
-val safeName: String? = javaRepo.username
+val unsafeName: String = javaRepo.username // Crash NPE lúc runtime
+val safeName: String? = javaRepo.username  // Khai báo nullable để tự kiểm soát
 ```
 
-Nguồn: [Null safety](https://kotlinlang.org/docs/null-safety.html), [Null-safety and platform types (Java interop)](https://kotlinlang.org/docs/java-interop.html#null-safety-and-platform-types).
+Tham khảo: [Null safety](https://kotlinlang.org/docs/null-safety.html), [Platform types](https://kotlinlang.org/docs/java-interop.html#null-safety-and-platform-types).
 
----
+## 3. Control Flow, Default Args và Visibility
 
-## 3. Control Flow, Functions & Visibility
-
-Một số đặc trưng nền tảng của Kotlin khác biệt rõ rệt so với Java:
-
-### `if` và `when` là Expression
-Cả `if` và `when` đều có thể trả về giá trị (Kotlin không cần toán tử ba ngôi `?:` kiểu Java). Khi dùng `when` như một expression với `enum` hoặc `sealed`, compiler kiểm tra tính **exhaustive** (bắt buộc phủ hết mọi nhánh — xem thêm [Sealed Class](./sealed_class.md)).
+Khác với Java, `if` và `when` trong Kotlin là **expression** (trả về được giá trị). Khi dùng `when` trả về giá trị trên `enum` hoặc `sealed`, compiler ép phải xử lý đủ mọi nhánh (xem [Sealed Class](./sealed_class.md)).
 
 ```kotlin
 val label = if (score >= 50) "Pass" else "Fail"
@@ -144,147 +103,97 @@ val label = if (score >= 50) "Pass" else "Fail"
 val statusText = when (code) {
     200 -> "OK"
     in 400..499 -> "Client Error"
-    in 500..599 -> "Server Error"
-    else -> "Unknown"
+    else -> "Other"
 }
 ```
 
-### Default & Named Arguments
-Giảm đáng kể nhu cầu viết nhiều hàm overload như Java và làm lời gọi hàm dễ đọc hơn khi có nhiều tham số cùng kiểu (`Boolean`, `Int`...).
+Hàm trong Kotlin hỗ trợ **default arguments** và **named arguments**, đỡ phải viết nhiều hàm overload và tránh truyền nhầm thứ tự khi có nhiều tham số `Boolean`/`Int`.
 
 ```kotlin
-fun fetchUsers(
-    page: Int = 1,
-    pageSize: Int = 20,
-    includeInactive: Boolean = false,
-) { /* ... */ }
+fun fetchUsers(page: Int = 1, pageSize: Int = 20, includeInactive: Boolean = false) { /* ... */ }
 
-fetchUsers(page = 2, includeInactive = true) // Rõ nghĩa, không phụ thuộc thứ tự
+fetchUsers(page = 2, includeInactive = true)
 ```
 
-### `final` mặc định & Visibility Modifier `internal`
-- Mọi `class` và method trong Kotlin mặc định là **`final`** (không thể kế thừa/override trừ khi gắn `open`, `abstract`, hoặc `sealed`).
-- Kotlin **không có** `package-private` như Java, mà có **`internal`**: chỉ truy cập được trong **cùng một compilation module** (ví dụ: cùng một Gradle module). Điều này rất hữu ích trong kiến trúc multi-module Android để ẩn implementation khỏi các module khác.
+Mọi `class` và method mặc định đều là **`final`** (muốn kế thừa hoặc override phải thêm `open`, `abstract` hoặc `sealed`). Về phạm vi truy cập, Kotlin không có `package-private` như Java mà thay bằng **`internal`**: chỉ thấy được trong cùng một module biên dịch (ví dụ cùng Gradle module), rất tiện để giấu phần cài đặt bên trong khi chia multi-module.
 
-| Modifier | Phạm vi truy cập (Top-level / Class member) |
-|----------|---------------------------------------------|
+| Modifier | Phạm vi |
+|----------|---------|
 | `public` (mặc định) | Mọi nơi |
 | `internal` | Trong cùng module biên dịch |
-| `protected` | Chỉ trong class và subclass (không áp dụng cho top-level) |
-| `private` | Trong cùng file (top-level) hoặc cùng class (member) |
+| `protected` | Trong class và subclass (không dùng cho top-level) |
+| `private` | Trong cùng file (top-level) hoặc cùng class |
 
-Nguồn: [Conditions and loops](https://kotlinlang.org/docs/control-flow.html), [Functions](https://kotlinlang.org/docs/functions.html), [Visibility modifiers](https://kotlinlang.org/docs/visibility-modifiers.html), [Inheritance](https://kotlinlang.org/docs/inheritance.html).
-
----
+Tham khảo: [Control flow](https://kotlinlang.org/docs/control-flow.html), [Visibility modifiers](https://kotlinlang.org/docs/visibility-modifiers.html), [Inheritance](https://kotlinlang.org/docs/inheritance.html).
 
 ## 4. Scope Functions
 
-Scope functions là nhóm hàm cho phép **thực thi một block code trong context của một object**. Chúng khác nhau ở hai tiêu chí: **cách truy cập context object** (`this` hay `it`) và **giá trị trả về** (context object hay lambda result).
+5 hàm `let`, `run`, `with`, `apply`, `also` khác nhau ở hai chỗ: bên trong block gọi object bằng `this` hay `it`, và kết quả trả về là chính object hay dòng cuối của lambda.
 
-### Bảng so sánh
+| Function | Context object | Giá trị trả về | Hay dùng khi |
+|----------|---------------|----------------|--------------|
+| `let` | `it` | Kết quả lambda | Null check, biến đổi giá trị |
+| `run` | `this` | Kết quả lambda | Cấu hình object rồi tính kết quả, hoặc tạo scope cục bộ `run { }` |
+| `with` | `this` | Kết quả lambda | Gọi nhiều hàm trên một object non-null |
+| `apply` | `this` | Chính object | Khởi tạo / cấu hình object |
+| `also` | `it` | Chính object | Side effect như log, debug |
 
-| Function | Context Object | Return Value | Use Case |
-|----------|---------------|--------------|----------|
-| `let`    | `it`          | Lambda result | Null check, transformation |
-| `run`    | `this`        | Lambda result | Object configuration + compute result (hoặc block độc lập `run { }`) |
-| `with`   | `this`        | Lambda result | Gọi nhiều method trên một object non-null |
-| `apply`  | `this`        | Context object | Object configuration |
-| `also`   | `it`          | Context object | Side effects (logging, validation, debugging) |
-
-### `let` — Null check & Transformation
 ```kotlin
-// Null-safe call
+// let: check null hoặc transform
 val user: User? = findUser(id)
 user?.let { u ->
     println("Found: ${u.name}")
     sendEmail(u.email)
 }
+val upper = "Hello".let { it.uppercase() }
 
-// Transformation
-val result = "Hello".let { it.uppercase() } // "HELLO"
-```
-
-> **Cạm bẫy phổ biến với `?.let { ... } ?: ...`:** Nếu block `let` trả về `null`, nhánh sau `?:` **vẫn sẽ chạy** ngay cả khi `user != null`! Khi muốn rẽ nhánh thuần túy theo `user == null`, hãy dùng `if / else` rõ ràng.
-
-```kotlin
-// Nếu user != null nhưng user.nickname == null -> handleMissingUser() vẫn bị gọi!
-val display = user?.let { it.nickname } ?: handleMissingUser()
-```
-
-### `apply` — Object Configuration
-```kotlin
-val textView = TextView(context).apply {
-    text = "Hello" // this.text = "Hello"
-    textSize = 16f
-    setTextColor(Color.BLACK)
-}
-// apply trả về chính object -> textView là TextView đã được config
-```
-
-### `also` — Side Effects
-```kotlin
+// apply + also: cấu hình rồi log
 val numbers = mutableListOf(1, 2, 3)
     .apply { add(4) }
-    .also { println("Danh sách sau khi thêm: $it") } // Side effect: logging/debug
-```
+    .also { println("List sau khi thêm: $it") }
 
-### `run` — Compute trên Object & Non-extension `run`
-```kotlin
-// 1. Extension run: thao tác trên object và trả về kết quả tính toán
-val service = DatabaseService()
-val result = service.run {
-    connect()          // this.connect()
-    query("SELECT *")  // this.query(...)
+// run (extension và non-extension)
+val result = DatabaseService().run {
+    connect()
+    query("SELECT *")
 }
-
-// 2. Non-extension run: giới hạn phạm vi biến cục bộ và trả về giá trị
 val fullUrl = run {
     val host = "https://api.example.com"
-    val path = "/v1/users"
-    "$host$path"
+    "$host/v1/users"
+}
+
+// with
+with(User("Phong", 25)) {
+    println(name)
+    println(age)
 }
 ```
 
-### `with` — Gọi nhiều method không cần lặp tên
-```kotlin
-val user = User("Phong", 25)
-with(user) {
-    println(name) // this.name
-    println(age)  // this.age
-}
-```
+Có một lỗi hay gặp khi viết `user?.let { it.nickname } ?: handleMissingUser()`: nếu `user` khác null nhưng `nickname` lại là null, vế sau `?:` vẫn chạy. Nếu mục đích chỉ là rẽ nhánh theo `user == null`, dùng `if / else` sẽ rõ ràng hơn.
 
-**Under the hood:** Tất cả scope functions đều là **`inline` higher-order functions**. Nhờ `inline`, compiler chép trực tiếp thân lambda vào nơi gọi, tránh tạo object `Function` trung gian (đánh đổi bằng kích thước bytecode tăng nhẹ — xem chi tiết tại [Inline Function](./inline_function.md)).
+Về hiệu năng, cả 5 scope function đều là **`inline`**, compiler chép thẳng code lambda vào chỗ gọi nên không sinh thêm object `Function` trung gian (xem [Inline Function](./inline_function.md)).
 
-Nguồn: [Scope functions — Kotlin Docs](https://kotlinlang.org/docs/scope-functions.html).
+Tham khảo: [Scope functions](https://kotlinlang.org/docs/scope-functions.html).
 
----
+## 5. Từ khóa `object`
 
-## 5. `object` Keyword
-
-Từ khóa `object` trong Kotlin có 3 cách sử dụng:
-
-### Object Declaration (Singleton)
-Tạo một **singleton** — chỉ có duy nhất một instance, được khởi tạo **lazy và thread-safe** ngay lần đầu class được truy cập nhờ cơ chế class loading của JVM.
+**Object Declaration (Singleton):** Tạo một instance duy nhất, khởi tạo lazy và thread-safe lần đầu class được load nhờ cơ chế class loading của JVM.
 
 ```kotlin
 object AppConfig {
     var isDarkMode: Boolean = false
     fun reset() { isDarkMode = false }
 }
-
-// Sử dụng
-AppConfig.isDarkMode = true
 ```
 
-**Under the hood:** Compiler sinh ra một `final` class với **constructor `private`** và một trường `public static final INSTANCE` được khởi tạo trong `static { }` block.
+Trong Java Bytecode, compiler sinh `final class` có constructor `private` và trường `INSTANCE` khởi tạo trong khối `static`:
 
 ```java
 public final class AppConfig {
     public static final AppConfig INSTANCE;
     private static boolean isDarkMode;
 
-    private AppConfig() {} // Ngăn khởi tạo thêm instance từ bên ngoài
+    private AppConfig() {}
 
     static {
         INSTANCE = new AppConfig();
@@ -292,10 +201,7 @@ public final class AppConfig {
 }
 ```
 
-### Companion Object
-- Mỗi class chỉ có tối đa **một** `companion object`.
-- **Lưu ý quan trọng:** `companion object` **không phải** là `static` member thuần của Java. Bản chất nó là một **singleton object thật** (inner class tên `Companion` được giữ qua trường `public static final Companion`), nên nó có thể **implement interface** hoặc khai báo extension function.
-- Nếu muốn gọi từ Java như true `static` method/field (không phải gọi qua `User.Companion.create(...)`), cần gắn `@JvmStatic` / `@JvmField` (hoặc dùng `const val` cho hằng số compile-time).
+**Companion Object:** Mỗi class có tối đa một `companion object`. Điểm cần phân biệt là nó **không phải** `static` thuần của Java mà là một singleton object thật (inner class `Companion`). Nhờ vậy nó mới implement được interface hoặc viết extension function lên nó. Nếu bên Java muốn gọi thẳng kiểu `User.create(...)` mà không phải `User.Companion.create(...)`, ta gắn `@JvmStatic` (hoặc `@JvmField` cho field).
 
 ```kotlin
 interface Factory<T> {
@@ -310,17 +216,11 @@ class User(val name: String) {
         override fun create(name: String): User = User(name)
     }
 }
-
-// Gọi trong Kotlin
-val user = User.create("Phong")
-println(User.TAG)
 ```
 
-### Anonymous Object (Object Expression)
-Tạo một **instance ẩn danh mới** mỗi lần biểu thức được thực thi, phù hợp khi cần implement interface/abstract class có **nhiều hơn 1 method** (hoặc cần giữ trạng thái cục bộ).
+**Anonymous Object (Object Expression):** Tạo object ẩn danh mới mỗi lần chạy, dùng khi cần implement interface có nhiều hơn 1 method (như `TextWatcher`). Còn với Java SAM interface chỉ có 1 method như `View.OnClickListener`, trong Kotlin viết thẳng lambda `view.setOnClickListener { ... }` gọn hơn nhiều.
 
 ```kotlin
-// Phù hợp khi interface có nhiều method (TextWatcher có 3 method)
 val watcher = object : TextWatcher {
     override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
     override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
@@ -330,36 +230,23 @@ val watcher = object : TextWatcher {
 }
 ```
 
-> **Lưu ý với Java SAM interface (1 abstract method):** Với các interface như `View.OnClickListener` hoặc `Runnable`, Kotlin hỗ trợ **SAM conversion**, nên viết gọn bằng lambda (`view.setOnClickListener { ... }`) thay vì `object : View.OnClickListener`.
-
-Nguồn: [Object expressions and declarations](https://kotlinlang.org/docs/object-declarations.html), [Calling Kotlin from Java (`@JvmStatic`, `@JvmField`)](https://kotlinlang.org/docs/java-to-kotlin-interop.html#static-methods).
-
----
+Tham khảo: [Object expressions and declarations](https://kotlinlang.org/docs/object-declarations.html), [Calling Kotlin from Java](https://kotlinlang.org/docs/java-to-kotlin-interop.html#static-methods).
 
 ## 6. `object` vs `data object`
 
-### `object` thông thường
-```kotlin
-object Loading
-
-println(Loading)            // com.example.Loading@1a2b3c4d
-println(Loading == Loading) // true (so sánh cùng reference)
-```
-
-### `data object` (Kotlin 1.9+)
-Compiler tự động sinh `toString()`, `equals()`, và `hashCode()` chuẩn cho singleton:
-- `toString()` trả về tên class gọn gàng (`"Loading"`) thay vì kèm `@hashcode`.
-- `equals()` kiểm tra theo kiểu (`other is Loading`) thay vì chỉ so sánh địa chỉ bộ nhớ — giúp giữ đúng ngữ nghĩa singleton ngay cả khi một instance thứ hai vô tình được tạo qua **Java serialization** hoặc **reflection**.
-- **Khác với `data class`:** `data object` **không sinh** `copy()` hay `componentN()` vì singleton không được phép sao chép và không có thuộc tính constructor.
+`object` thường khi in ra log sẽ có dạng `com.example.Loading@1a2b3c4d`. Từ Kotlin 1.9, thêm từ khóa `data` trước `object` sẽ tự sinh `toString()`, `equals()` và `hashCode()`.
 
 ```kotlin
+object OldLoading
 data object Loading
 
-println(Loading)            // Loading (gọn gàng, dễ đọc log)
-println(Loading == Loading) // true
+println(OldLoading) // com.example.OldLoading@1a2b3c4d
+println(Loading)    // Loading
 ```
 
-**Khi nào dùng:** `data object` là chuẩn mực khi làm nhánh không mang dữ liệu trong `sealed class` / `sealed interface` (xem thêm [Sealed Class](./sealed_class.md) và [Data Class](./data_class.md)):
+Tại sao singleton mà lại cần sinh `equals()` và `hashCode()`? Vì nếu một instance thứ hai vô tình được tạo ra qua Java serialization hoặc reflection, `equals()` mặc định so sánh địa chỉ bộ nhớ sẽ trả về `false`, còn `data object` kiểm tra `other is Loading` nên vẫn giữ đúng ngữ nghĩa singleton. Tuy nhiên khác với `data class`, `data object` không sinh `copy()` hay `componentN()`.
+
+`data object` hay đi cặp với `data class` trong `sealed interface` / `sealed class` (xem [Sealed Class](./sealed_class.md), [Data Class](./data_class.md)):
 
 ```kotlin
 sealed interface UiState {
@@ -370,216 +257,165 @@ sealed interface UiState {
 }
 ```
 
-Nguồn: [Data objects — Kotlin Docs](https://kotlinlang.org/docs/object-declarations.html#data-objects).
+Tham khảo: [Data objects](https://kotlinlang.org/docs/object-declarations.html#data-objects).
 
----
+## 7. Type Casting và Smart Cast
 
-## 7. Type Casting & Smart Cast
-
-### Smart Cast (`is` / `!is`)
-Kotlin compiler tự động cast kiểu sau khi kiểm tra bằng `is`, `!is` hoặc trong `when` nếu đảm bảo giá trị không thay đổi từ lúc kiểm tra đến lúc sử dụng:
+Sau khi kiểm tra bằng `is` hoặc `!is`, compiler tự ép kiểu biến đó trong phạm vi còn lại mà không cần viết `as`:
 
 ```kotlin
 fun process(any: Any) {
     if (any !is String) return
-    // Compiler tự hiểu 'any' là String ở đây
-    println(any.length) // Không cần cast thủ công
+    println(any.length) // Đã smart cast sang String
 }
 ```
 
-**Khi nào Smart Cast KHÔNG hoạt động?**
-Compiler chỉ smart cast khi đảm bảo giá trị không thể thay đổi giữa lúc kiểm tra và lúc dùng. Smart cast sẽ bị từ chối với:
-- `var` property (có thể bị thread khác hoặc hàm gọi xen giữa thay đổi).
-- Property có **custom getter** (mỗi lần gọi có thể trả về đối tượng khác).
-- `open` property (subclass có thể override bằng custom getter).
-- `val` property từ module khác (có thể thay đổi khi biên dịch lại).
+**Khi nào Smart Cast không hoạt động?** Compiler chỉ smart cast khi chắc chắn giá trị không thể đổi giữa lúc kiểm tra và lúc dùng. Vì vậy nó từ chối với:
+- `var` property (thread khác hoặc hàm gọi xen giữa có thể đổi giá trị)
+- Property có custom getter (mỗi lần gọi có thể trả về object khác)
+- `open` property (class con có thể override thành custom getter)
+- `val` property từ module khác
 
-### Unsafe Cast (`as`)
-Ép kiểu trực tiếp. **Ném `ClassCastException` nếu sai kiểu** (hoặc nếu ép `null` sang non-null type).
+Với ép kiểu tường minh, `as` sẽ ném `ClassCastException` nếu sai kiểu, còn `as?` trả về `null` và hay ghép với `?:`:
+
 ```kotlin
-val str: String = any as String // Crash nếu any không phải String
+val unsafe: String = any as String       // Crash nếu sai kiểu
+val safe: String = (any as? String) ?: "" // An toàn
 ```
 
-### Safe Cast (`as?`)
-Trả về `null` nếu cast thất bại, **không ném Exception** — thường kết hợp cùng Elvis `?:`:
-```kotlin
-val str: String = (any as? String) ?: "" // An toàn, không crash
-```
+Do Type Erasure trên JVM xóa kiểu generic lúc runtime, ta không check được `if (items is List<String>)` mà phải viết `if (items is List<*>)`.
 
-> **Lưu ý về Type Erasure trên JVM:** Thông tin kiểu generic bị xóa tại runtime, nên không thể kiểm tra `if (items is List<String>)`. Thay vào đó dùng star-projection `if (items is List<*>)`.
+Tham khảo: [Type checks and casts](https://kotlinlang.org/docs/typecasts.html).
 
-Nguồn: [Type checks and casts — Kotlin Docs](https://kotlinlang.org/docs/typecasts.html).
+## 8. So sánh `==` và `===`
 
----
+| Toán tử | Ý nghĩa | Cơ chế |
+|---------|---------|--------|
+| `==` | So sánh nội dung (structural) | `a?.equals(b) ?: (b === null)` (null-safe) |
+| `===` | So sánh địa chỉ bộ nhớ (referential) | Giống `==` trong Java với object |
 
-## 8. Equality — `==` vs `===`
-
-| Operator | Tên gọi | Ý nghĩa | Cơ chế tương đương |
-|----------|---------|---------|--------------------|
-| `==`     | Structural Equality | So sánh **nội dung** (null-safe) | `a?.equals(b) ?: (b === null)` |
-| `===`    | Referential Equality | So sánh **địa chỉ bộ nhớ** (cùng instance?) | `==` trong Java (với reference type) |
-
-Khác với `a.equals(b)` của Java (ném NPE nếu `a == null`), toán tử `==` trong Kotlin biên dịch sang `Intrinsics.areEqual(a, b)` nên hoàn toàn **null-safe**.
+Khác với `a.equals(b)` của Java dễ bị NPE khi `a == null`, toán tử `==` trong Kotlin biên dịch sang `Intrinsics.areEqual(a, b)` nên an toàn với `null`.
 
 ```kotlin
 val a = "Hello"
 val b = "Hello"
 val c = String("Hello".toCharArray())
 
-println(a == b)   // true  — cùng nội dung
-println(a === b)  // true  — cùng reference (String pool)
-println(a == c)   // true  — cùng nội dung
-println(a === c)  // false — khác reference (new object)
+println(a == b)   // true
+println(a === b)  // true (cùng String pool)
+println(a == c)   // true
+println(a === c)  // false (khác instance)
 
 val nullStr: String? = null
-println(nullStr == "Hello") // false — không bị NPE!
+println(nullStr == "Hello") // false, không bị NPE
 ```
 
-> **Bẫy phỏng vấn với kiểu số nullable (`Int?`) trên JVM:** Kiểu `Int` không nullable được biên dịch thành primitive `int` (nên `===` tương đương `==`). Nhưng `Int?` bị boxing thành `java.lang.Integer`, và JVM chỉ cache các giá trị từ `-128` đến `127`:
+Với số nguyên nullable (`Int?`), trên JVM nó bị boxing thành `java.lang.Integer`. JVM chỉ cache các số từ `-128` đến `127`, nên so sánh bằng `===` có thể ra kết quả bất ngờ:
 
 ```kotlin
 val x: Int? = 100
 val y: Int? = 100
-println(x === y) // true (cùng object trong Integer cache)
+println(x === y) // true (nằm trong Integer cache)
 
 val m: Int? = 1000
 val n: Int? = 1000
-println(m === n) // false (2 object Integer khác nhau!)
-println(m == n)  // true  (so sánh giá trị)
+println(m === n) // false (hai object Integer khác nhau)
+println(m == n)  // true
 ```
 
-Nguồn: [Equality — Kotlin Docs](https://kotlinlang.org/docs/equality.html).
+Tham khảo: [Equality](https://kotlinlang.org/docs/equality.html).
 
----
+## 9. Higher-Order Functions và Lambdas
 
-## 9. Higher-Order Functions & Lambdas
-
-### Higher-Order Function
-Là hàm nhận **hàm khác làm tham số** hoặc **trả về một hàm**.
+Higher-order function là hàm nhận hàm khác làm tham số hoặc trả về một hàm. Nếu lambda chỉ có 1 tham số, Kotlin đặt sẵn tên là `it`; nếu lambda đứng cuối danh sách tham số, có thể đưa nó ra ngoài dấu ngoặc tròn (trailing lambda). Ta cũng có thể truyền trực tiếp tham chiếu hàm bằng `::`.
 
 ```kotlin
-fun operate(a: Int, b: Int, operation: (Int, Int) -> Int): Int {
-    return operation(a, b)
-}
+fun operate(a: Int, b: Int, operation: (Int, Int) -> Int): Int = operation(a, b)
 
-// Sử dụng
-val sum = operate(3, 4) { x, y -> x + y }     // 7
-val product = operate(3, 4) { x, y -> x * y } // 12
-```
-
-### Lambda Expression & Function Reference (`::`)
-Lambda là một hàm ẩn danh có thể truyền như một giá trị. Nếu lambda chỉ có **1 tham số**, Kotlin cung cấp sẵn tên ngầm định là `it`. Ngoài ra có thể truyền trực tiếp tham chiếu hàm bằng `::`.
-
-```kotlin
-val greet: (String) -> String = { name -> "Hello, $name!" }
-println(greet("Kotlin")) // Hello, Kotlin!
+val sum = operate(3, 4) { x, y -> x + y }
+val filtered = listOf(1, 2, 3).filter { it > 1 }
 
 fun isEven(n: Int): Boolean = n % 2 == 0
-val evens = listOf(1, 2, 3, 4).filter(::isEven) // [2, 4]
+val evens = listOf(1, 2, 3, 4).filter(::isEven)
 ```
 
-### Trailing Lambda
-Nếu tham số cuối cùng là lambda, có thể đặt nó **bên ngoài dấu ngoặc tròn** (và bỏ hẳn `()` nếu lambda là tham số duy nhất):
-```kotlin
-listOf(1, 2, 3).filter { it > 1 } // Thay vì .filter({ it > 1 })
-```
+**Lambda không `inline` tạo object như thế nào?**
 
-**Under the hood (JVM Bytecode):**
-Chi phí cấp phát bộ nhớ của lambda không `inline` phụ thuộc vào việc lambda có **capture biến ngoài** hay không:
-1. **Non-capturing lambda** (không dùng biến cục bộ bên ngoài, như `{ name -> "Hello, $name!" }`): Không tạo object mới mỗi lần gọi — được tái sử dụng dưới dạng singleton (hoặc sinh qua **`invokedynamic` / `LambdaMetafactory`**, mặc định từ **Kotlin 2.0.0**, giúp giảm kích thước binary/DEX).
-2. **Capturing lambda** (bắt biến cục bộ từ scope ngoài): Phải **cấp phát một object `FunctionN` mới** mỗi lần thực thi để mang theo các biến đã capture. Nếu capture một `var`, compiler còn bọc biến đó trong một wrapper object (`Ref.IntRef`, `Ref.ObjectRef`...).
+Cần tách làm hai trường hợp:
+- **Non-capturing lambda** (không chạm tới biến cục bộ bên ngoài, như `{ it > 1 }`): không cấp phát object mới mỗi lần gọi. Kotlin tái sử dụng dạng singleton hoặc sinh qua **`invokedynamic` / `LambdaMetafactory`** (mặc định từ Kotlin 2.0.0 để giảm kích thước file binary/DEX).
+- **Capturing lambda** (dùng biến cục bộ từ scope ngoài): mỗi lần gọi phải tạo một object `FunctionN` mới mang theo biến đó; nếu capture `var`, compiler còn bọc biến trong một wrapper object (`Ref.IntRef`, `Ref.ObjectRef`...).
 
-Đây là lý do các hàm gọi lặp lại nhiều lần (như `forEach`, `filter`, `let`...) được đánh dấu **`inline`** để loại bỏ hoàn toàn chi phí cấp phát object này — xem chi tiết tại [Inline Function](./inline_function.md).
+Chính vì vậy các hàm hay nằm trong vòng lặp như `forEach`, `filter`, `let` được gắn `inline` để bỏ chi phí tạo object này (xem [Inline Function](./inline_function.md)).
 
-Nguồn: [Higher-order functions and lambdas](https://kotlinlang.org/docs/lambdas.html), [Kotlin 2.0 — Generation of lambda functions using `invokedynamic`](https://kotlinlang.org/docs/whatsnew20.html#generation-of-lambda-functions-using-invokedynamic).
+Tham khảo: [Lambdas](https://kotlinlang.org/docs/lambdas.html), [Kotlin 2.0 `invokedynamic` lambdas](https://kotlinlang.org/docs/whatsnew20.html#generation-of-lambda-functions-using-invokedynamic).
 
----
+## 10. Collections và Sequences
 
-## 10. Collections & Sequences
+### Read-only không phải Immutable
 
-### Read-only vs Mutable (Không đồng nghĩa Immutable)
+| Read-only | Mutable |
+|-----------|---------|
+| `listOf()` (`List<T>`) | `mutableListOf()` (`MutableList<T>`) |
+| `setOf()` (`Set<T>`) | `mutableSetOf()` (`MutableSet<T>`) |
+| `mapOf()` (`Map<K, V>`) | `mutableMapOf()` (`MutableMap<K, V>`) |
 
-| Read-only Interface | Mutable Interface |
-|---------------------|-------------------|
-| `listOf()` → `List<T>` | `mutableListOf()` → `MutableList<T>` |
-| `setOf()` → `Set<T>` | `mutableSetOf()` → `MutableSet<T>` |
-| `mapOf()` → `Map<K, V>` | `mutableMapOf()` → `MutableMap<K, V>` |
-
-**Phân biệt Read-only và Immutable:** `List<T>` trong Kotlin chỉ là một **read-only view** (không expose `add`/`remove`), **không đảm bảo bất biến tuyệt đối** vì bên dưới nó vẫn có thể trỏ tới một `MutableList<T>`:
+`List<T>` trong Kotlin chỉ là interface **chỉ đọc** (không có `add`/`remove`), không phải immutable thực sự vì bên dưới nó vẫn có thể trỏ tới một `MutableList`:
 
 ```kotlin
 val mutable = mutableListOf(1, 2, 3)
-val readOnly: List<Int> = mutable // Hợp lệ vì MutableList kế thừa List
+val readOnly: List<Int> = mutable
 
 mutable.add(4)
-println(readOnly) // [1, 2, 3, 4] — readOnly vẫn thay đổi!
+println(readOnly) // [1, 2, 3, 4]
 ```
 
-> Nếu cần tập dữ liệu bất biến thực sự (ví dụ cho Jetpack Compose stability hoặc chia sẻ giữa nhiều thread), hãy copy bằng `.toList()` khi expose hoặc dùng thư viện `kotlinx.collections.immutable`.
+Muốn chắc chắn không bị sửa ngầm từ ngoài, hãy copy bằng `.toList()` lúc trả ra hoặc dùng `kotlinx.collections.immutable`.
 
-### Các hàm biến đổi phổ biến
+### Các phép biến đổi hay dùng
 
 ```kotlin
 val numbers = listOf(1, 2, 3, 4, 5)
 
-// filter — lọc phần tử
-numbers.filter { it > 3 }          // [4, 5]
-
-// map — biến đổi từng phần tử
-numbers.map { it * 2 }             // [2, 4, 6, 8, 10]
-
-// flatMap — biến đổi + làm phẳng
-val nested = listOf(listOf(1, 2), listOf(3, 4))
-nested.flatMap { it }              // [1, 2, 3, 4]
-
-// groupBy — nhóm theo điều kiện
+numbers.filter { it > 3 }                // [4, 5]
+numbers.map { it * 2 }                   // [2, 4, 6, 8, 10]
+listOf(listOf(1, 2), listOf(3, 4)).flatMap { it } // [1, 2, 3, 4]
 numbers.groupBy { if (it % 2 == 0) "even" else "odd" }
-// {odd=[1, 3, 5], even=[2, 4]}
-
-// associateWith — tạo Map từ List
-numbers.associateWith { it * it }  // {1=1, 2=4, 3=9, 4=16, 5=25}
-
-// fold / reduce — gộp thành một giá trị
-numbers.reduce { acc, n -> acc + n }   // 15 (ném Exception nếu list rỗng)
-numbers.fold(10) { acc, n -> acc + n } // 25 (an toàn với list rỗng, bắt đầu từ 10)
+numbers.associateWith { it * it }        // {1=1, 2=4, 3=9, 4=16, 5=25}
+numbers.reduce { acc, n -> acc + n }     // 15 (ném exception nếu list rỗng)
+numbers.fold(10) { acc, n -> acc + n }   // 25 (an toàn khi list rỗng)
 ```
 
-### Sequence vs Collection
+### Collection vs Sequence
 
-| Tiêu chí | Collection (`Iterable`) | Sequence |
-|----------|-------------------------|----------|
-| Cách đánh giá | **Eager** — chạy xong toàn bộ bước 1 rồi mới sang bước 2 | **Lazy** — chỉ chạy khi gặp terminal operation (`toList()`, `first()`...) |
-| Thứ tự xử lý | Theo từng bước (horizontal) — mỗi bước tạo 1 list trung gian | Theo từng phần tử (vertical) đi xuyên qua cả pipeline |
-| Short-circuiting (`first()`, `take()`) | Vẫn xử lý hết toàn bộ list trước đó | **Dừng ngay** khi tìm đủ kết quả |
-| Phù hợp khi | Collection nhỏ, chuỗi 1–2 bước | Collection lớn, chuỗi nhiều bước, hoặc có `first()` / `take()` |
+`Collection` chạy **eager** theo từng bước: xong hết `filter` tạo ra một list trung gian, rồi mới chạy `map` tạo thêm một list nữa. `Sequence` chạy **lazy** theo từng phần tử đi xuyên suốt pipeline và chỉ chạy khi gặp terminal operation (`toList()`, `first()`...).
+
+Lợi thế rõ nhất của `Sequence` thấy ngay khi có **short-circuiting** như `first()` hoặc `take(n)`:
 
 ```kotlin
 val numbers = listOf(1, 2, 3, 4, 5)
 
-// Collection (Eager): filter chạy hết 5 phần tử -> map chạy hết 3 phần tử -> mới lấy first
-val eagerResult = numbers
-    .filter { it > 2 } // Tạo [3, 4, 5]
-    .map { it * 2 }    // Tạo [6, 8, 10]
-    .first()           // 6 (đã tốn 8 phép tính + 2 list trung gian)
+// Eager: filter chạy hết 5 số -> map chạy hết 3 số -> mới lấy first (tạo 2 list trung gian)
+val eager = numbers
+    .filter { it > 2 }
+    .map { it * 2 }
+    .first()
 
-// Sequence (Lazy + Short-circuit): 1 (fail) -> 2 (fail) -> 3 (pass -> map = 6 -> DỪNG!)
-val lazyResult = numbers
+// Lazy: 1 (loại) -> 2 (loại) -> 3 (lọt -> map = 6 -> dừng ngay, 0 list trung gian)
+val lazy = numbers
     .asSequence()
     .filter { it > 2 }
     .map { it * 2 }
-    .first()           // 6 (chỉ tốn 4 phép tính, 0 list trung gian!)
+    .first()
 ```
 
-> **Lưu ý:** Các phép toán stateful như `sorted()` trên `Sequence` vẫn phải gom toàn bộ phần tử vào bộ nhớ để sắp xếp trước khi chuyển sang bước tiếp theo.
+Lưu ý là các phép toán cần biết toàn bộ phần tử như `sorted()` vẫn phải gom hết dữ liệu vào bộ nhớ dù dùng `Sequence`.
 
-Nguồn: [Collections overview](https://kotlinlang.org/docs/collections-overview.html), [Sequences](https://kotlinlang.org/docs/sequences.html).
+Tham khảo: [Collections overview](https://kotlinlang.org/docs/collections-overview.html), [Sequences](https://kotlinlang.org/docs/sequences.html).
 
----
+## 11. Delegation (`by`)
 
-## 11. Delegation — `by`
-
-### Interface Delegation (Class Delegation)
-Cho phép một class **ủy quyền** toàn bộ việc implement interface cho một object khác mà không phải viết boilerplate forwarding method.
+### Class Delegation (Ủy quyền Interface)
+Thay vì tự viết lại toàn bộ các method chuyển tiếp, ta dùng `by` để compiler tự sinh các forwarding method gọi sang object được ủy quyền:
 
 ```kotlin
 interface Printer {
@@ -590,81 +426,62 @@ class ConsolePrinter : Printer {
     override fun print(message: String) = println(message)
 }
 
-// Ủy quyền cho consolePrinter thực hiện tất cả method của Printer
 class DocumentPrinter(consolePrinter: Printer) : Printer by consolePrinter
 
-val printer = DocumentPrinter(ConsolePrinter())
-printer.print("Hello") // Gọi ConsolePrinter.print()
+DocumentPrinter(ConsolePrinter()).print("Hello")
 ```
 
-**Under the hood & Giới hạn quan trọng:**
-Compiler sinh ra một field `private final` (thường tên `$$delegate_0`) lưu tham chiếu của `consolePrinter` ngay trong constructor, kèm các method chuyển tiếp (forwarding methods).
-- Do `$$delegate_0` là **`final`**, bạn **không thể thay đổi delegate tại runtime** sau khi tạo object — ngay cả khi khai báo constructor parameter là `var`:
+**Giới hạn cần biết:** Compiler lưu `consolePrinter` vào một field `private final` (tên dạng `$$delegate_0`) ngay trong constructor. Vì field này là `final`, ta **không thể đổi delegate lúc runtime**, kể cả khi khai báo constructor parameter là `var`:
 
 ```kotlin
 class SwappablePrinter(var delegate: Printer) : Printer by delegate
 
 val p = SwappablePrinter(ConsolePrinter())
 p.delegate = AnotherPrinter()
-p.print("Hello") // VẪN gọi ConsolePrinter cũ vì $$delegate_0 không đổi!
+p.print("Hello") // Vẫn gọi ConsolePrinter cũ vì $$delegate_0 không đổi
 ```
 
-### Property Delegation (`by lazy`, `by observable`, `by map`)
-Property delegation ủy quyền logic `get`/`set` cho một object khác thông qua cặp operator convention `getValue()` / `setValue()`.
+### Property Delegation
+Ủy quyền logic đọc/ghi của property sang object khác thông qua cặp operator `getValue()` / `setValue()`. Xem chi tiết bytecode của `by lazy` tại [Lateinit & Lazy](./lateinit_lazy.md).
 
 ```kotlin
-// 1. Lazy delegation — khởi tạo 1 lần khi truy cập đầu tiên (xem chi tiết tại Lateinit & Lazy)
 val heavyObject: HeavyObject by lazy { HeavyObject() }
 
-// 2. Observable delegation — lắng nghe mỗi khi giá trị thay đổi
 var name: String by Delegates.observable("Initial") { _, old, new ->
     println("$old -> $new")
 }
 
-// 3. Map delegation — lấy giá trị từ Map theo tên property
-// Lưu ý: ném NoSuchElementException nếu thiếu key (trừ khi dùng map.withDefault { ... })
+// Map delegation: ném NoSuchElementException nếu thiếu key (trừ khi dùng withDefault)
 class User(map: Map<String, Any?>) {
     val name: String by map
     val age: Int by map
 }
-val user = User(mapOf("name" to "Phong", "age" to 25))
-println(user.name) // Phong
 ```
 
-Xem phân tích bytecode chi tiết của `by lazy` tại [Lateinit & Lazy](./lateinit_lazy.md).
+Tham khảo: [Delegation](https://kotlinlang.org/docs/delegation.html), [Delegated properties](https://kotlinlang.org/docs/delegated-properties.html).
 
-Nguồn: [Delegation](https://kotlinlang.org/docs/delegation.html), [Delegated properties](https://kotlinlang.org/docs/delegated-properties.html).
+## Câu hỏi phỏng vấn nhanh
 
----
+**Q: `val` khác `const val` ở đâu? `val` có phải immutable không?**
 
-## Interview Questions
+`val` là read-only property (chỉ có getter), giá trị tính được lúc runtime và không đồng nghĩa immutable (vẫn đổi giá trị được qua custom getter hoặc thay đổi nội dung object mutable bên trong). `const val` là hằng số compile-time cho kiểu primitive và `String` (top-level/`object`/`companion object`), sinh field `public static final` không có getter và được inline giá trị tại nơi gọi.
 
-**Q1: `val` khác `const val` như thế nào? `val` có phải là immutable không?**
+**Q: `List<T>` trong Kotlin có phải Immutable không?**
 
-`val` là **read-only property** (chỉ có getter), giá trị có thể tính tại runtime — nhưng **không đảm bảo immutable** vì vẫn có thể dùng custom getter trả về giá trị khác mỗi lần đọc, hoặc trỏ tới một object mutable (như `MutableList`). `const val` là **compile-time constant**, chỉ dùng cho kiểu primitive và `String` ở top-level/`object`/`companion object`, không có custom getter; compiler sinh field `public static final` (không có getter) và inline trực tiếp giá trị tại các call site lúc biên dịch.
+Không. `List<T>` chỉ là read-only view, bên dưới vẫn có thể là một `MutableList<T>` và bị thay đổi qua tham chiếu khác. Muốn bất biến thật sự thì copy `.toList()` khi trả ra hoặc dùng `kotlinx.collections.immutable`.
 
-**Q2: `List<T>` trong Kotlin có phải Immutable không?**
+**Q: `let` khác `apply` thế nào? Bẫy của `?.let { ... } ?: ...` là gì?**
 
-Không. `List<T>`, `Set<T>`, `Map<K, V>` trong Kotlin chỉ là **read-only interfaces** (không cung cấp hàm thay đổi phần tử). Một biến `List<T>` hoàn toàn có thể trỏ tới một `MutableList<T>` bên dưới và bị thay đổi từ tham chiếu khác. Muốn bất biến thực sự, cần copy (`.toList()`) khi trả ra ngoài hoặc dùng `kotlinx.collections.immutable`.
+`let` dùng `it` và trả về kết quả lambda; `apply` dùng `this` và trả về chính object. Khi viết `obj?.let { it.prop } ?: fallback()`, nếu `obj` khác null nhưng `it.prop` lại null thì `fallback()` vẫn chạy.
 
-**Q3: Phân biệt `let` và `apply`. Bẫy phổ biến khi dùng `?.let { ... } ?: ...` là gì?**
+**Q: Phân biệt `object`, `data object` và `companion object`?**
 
-`let` dùng `it` và trả về kết quả của lambda (hợp với null check, biến đổi dữ liệu); `apply` dùng `this` và trả về chính receiver object (hợp với cấu hình object). Bẫy phổ biến của `obj?.let { transform(it) } ?: fallback()` là: nếu `obj != null` nhưng `transform(obj)` trả về `null`, `fallback()` vẫn sẽ bị thực thi — khác với `if (obj != null) ... else fallback()`.
+`object` là singleton thông thường (`toString()` kèm `@hashcode`). `data object` (Kotlin 1.9+) tự sinh `toString()` gọn và `equals()`/`hashCode()` kiểm tra theo kiểu để an toàn với serialization/reflection (không có `copy()`/`componentN()`). `companion object` là singleton gắn với class, không phải `static` thuần của Java nên implement được interface; muốn gọi kiểu static từ Java phải thêm `@JvmStatic`/`@JvmField`.
 
-**Q4: `object`, `data object` và `companion object` khác nhau ở điểm nào?**
+**Q: Khi nào nên dùng `Sequence` thay cho `Collection`?**
 
-- `object` khai báo một singleton (`INSTANCE` trong `static {}` kèm constructor `private`), `toString()` có dạng `ClassName@hashcode`.
-- `data object` (Kotlin 1.9+) tự sinh `toString()` sạch (chỉ tên class), kèm `equals()`/`hashCode()` kiểm tra theo kiểu để an toàn hơn với serialization/reflection (nhưng không có `copy()`/`componentN()`), rất hợp làm nhánh không mang data trong `sealed` hierarchy.
-- `companion object` là một singleton gắn với một class (không phải `static` thuần của Java nên có thể implement interface); muốn Java gọi như true `static` cần `@JvmStatic` / `@JvmField`.
+Khi nối nhiều bước biến đổi trên tập dữ liệu lớn hoặc có short-circuiting như `first()`, `take()`. `Sequence` xử lý từng phần tử một nên không tạo list trung gian và dừng ngay khi đủ kết quả. Với list nhỏ không short-circuit, `Collection` thường nhanh hơn vì đỡ overhead của `Sequence`.
 
-**Q5: Khi nào nên dùng `Sequence` thay vì `Collection`?**
+**Q: Tại sao nói Delegation tốt hơn Inheritance, và `by` có nhược điểm gì?**
 
-Khi có chuỗi nhiều phép biến đổi (`filter`, `map`...) trên tập dữ liệu lớn, hoặc khi kết hợp với phép toán **short-circuiting** như `first()`, `take(n)`. `Collection` chạy eager và tạo list trung gian ở mỗi bước; `Sequence` chạy lazy theo từng phần tử xuyên qua cả pipeline, không tạo list trung gian và dừng ngay khi đủ kết quả. Tuy nhiên, với collection nhỏ không có short-circuiting, `Collection` thường nhanh hơn vì không có overhead của đối tượng `Sequence` trung gian.
-
-**Q6: Smart cast hoạt động như thế nào? Khi nào nó không hoạt động?**
-
-Sau khi kiểm tra bằng `is` / `!is`, compiler tự cast biến sang kiểu đích nếu chắc chắn giá trị không thể thay đổi giữa lúc kiểm tra và lúc sử dụng. Smart cast **không hoạt động** với `var` property (có thể bị thread khác sửa), property có custom getter, `open` property, hoặc `val` property từ module khác.
-
-**Q7: Giải thích cơ chế Delegation (`by`) trong Kotlin. Tại sao nó tốt hơn Inheritance và có giới hạn gì?**
-
-Class delegation (`class A(d: I) : I by d`) nhờ compiler sinh tự động các forwarding method gọi sang object `d`, giúp áp dụng *composition over inheritance* và tránh vấn đề *fragile base class* (thay đổi chi tiết nội bộ của base class không làm vỡ class con). **Giới hạn cần nhớ:** Kotlin lưu delegate trong một field `private final` (`$$delegate_0`) lúc khởi tạo, nên **không thể thay đổi delegate tại runtime** kể cả khi truyền vào một `var`; nếu cần đổi hành vi động ở runtime, hãy tự giữ `var delegate` và forward thủ công.
+Delegation áp dụng composition over inheritance, tránh vấn đề *fragile base class* (sửa class cha làm hỏng class con) mà không phải gõ boilerplate forwarding. Nhược điểm là `by` khóa cứng delegate vào field `private final` (`$$delegate_0`) trong constructor nên không đổi delegate lúc runtime được; muốn đổi động phải tự giữ `var` và forward tay.
