@@ -1,80 +1,82 @@
 ---
 title: Android Lifecycle
 sidebar_position: 2
+mdx:
+  format: mdx
 ---
+
+import { LifecycleSimulatorDemo } from '@site/src/components/android-core/ActivityFragmentVisuals';
 
 # Android Lifecycle
 
-Nắm chắc vòng đời của Activity, Fragment và ViewModel giúp tránh ba lỗi kinh điển trên Android: leak bộ nhớ, crash khi truy cập View đã hủy và mất dữ liệu khi xoay màn hình hay bị hệ thống kill process. Xem thêm cơ chế nội bộ ở [Activity & Fragment](./activity-fragment.md) và chi tiết khôi phục trạng thái ở [State recovery](./state-recovery.md).
+Nắm chắc vòng đời của Activity, Fragment và ViewModel giúp tránh ba lỗi kinh điển trên Android: **leak bộ nhớ**, **crash khi truy cập View đã hủy** và **mất dữ liệu khi xoay màn hình hoặc Process Death**.
 
-## 1. Activity Lifecycle
+Xem thêm cơ chế nội bộ ở [Activity & Fragment](./activity-fragment.md) và chi tiết khôi phục trạng thái ở [State recovery](./state-recovery.md).
 
-```text
-onCreate() -> onStart() -> onResume() -> [Running]
-                                            |
-onDestroy() <- onStop() <- onPause() <------+
-                 |
-                 +--> onRestart() -> onStart() -> onResume()
-```
+## 1. Tương tác trực tiếp: Activity Lifecycle, ViewModel và SavedStateHandle
 
-- **`onCreate()`:** Chạy 1 lần khi tạo instance Activity. Khởi tạo UI (`setContentView`), lấy `ViewModel`, đăng ký `registerForActivityResult`, khôi phục dữ liệu từ `savedInstanceState`.
-- **`onStart()`:** Activity bắt đầu hiển thị với người dùng nhưng chưa tương tác được.
-- **`onResume()`:** Activity ở foreground và nhận tương tác. Bật các tài nguyên chỉ cần khi đang nhìn thấy và tương tác (camera preview, sensor tần suất cao).
-- **`onPause()`:** Mất focus nhưng có thể vẫn còn hiển thị một phần (ví dụ mở một Activity dạng Dialog/Translucent hoặc chế độ chia đôi màn hình Multi-Window). Dừng animation, camera; **không** chạy việc nặng (DB, file) ở đây vì sẽ làm chậm quá trình mở màn hình tiếp theo.
-- **`onStop()`:** Không còn hiển thị trên màn hình. Giải phóng tài nguyên nặng, lưu bản nháp nếu cần.
+Thay vì học thuộc biểu đồ tĩnh, hãy bấm thử từng tình huống thực tế (mở `AlertDialog`, mở Activity trong suốt, xoay màn hình, bấm Home, Process Death, `finish()`) để quan sát chuỗi callback và dữ liệu nào sống sót:
+
+<LifecycleSimulatorDemo />
+
+### Ý nghĩa thực tế của từng callback
+
+- **`onCreate()`:** Chạy 1 lần cho mỗi instance Activity. Khởi tạo UI (`setContentView`), lấy `ViewModel`, đăng ký `registerForActivityResult` (bắt buộc trước `STARTED`), và khôi phục trạng thái từ `savedInstanceState`.
+- **`onStart()`:** Activity bắt đầu nhìn thấy trên màn hình nhưng chưa nhận tương tác. Phù hợp đăng ký UI observer (`repeatOnLifecycle(STARTED)`).
+- **`onResume()`:** Activity có focus và đang tương tác. Bật các tài nguyên chỉ cần khi thực sự ở foreground (camera preview, sensor tần suất cao, video đang xem).
+- **`onPause()`:** Mất focus nhưng vẫn có thể nhìn thấy một phần (Activity dạng Dialog/Translucent, chia đôi màn hình Multi-Window). Dừng animation/camera; **tuyệt đối không** chạy tác vụ nặng (DB, file, mã hóa) vì sẽ chặn màn hình kế tiếp mở ra.
+- **`onStop()`:** Không còn nhìn thấy trên màn hình. Giải phóng tài nguyên nặng, lưu bản nháp xuống DB/DataStore nếu cần.
 - **`onRestart()`:** Chạy khi Activity quay lại từ trạng thái `Stopped` trước khi gọi lại `onStart()`.
-- **`onDestroy()`:** Chạy trước khi Activity bị hủy (do `finish()` hoặc Configuration Change). Tuy nhiên **không dựa vào `onDestroy()` để lưu dữ liệu quan trọng**, vì hệ thống có thể kill process lúc ở background mà không bao giờ gọi `onDestroy()`.
+- **`onDestroy()`:** Chạy trước khi Activity bị hủy (do `finish()` hoặc Configuration Change). **Không dựa vào `onDestroy()` để lưu dữ liệu quan trọng**, vì khi app ở background, hệ thống có thể kill process trực tiếp mà không bao giờ gọi `onDestroy()`.
 
-**Hai chi tiết hay bị nhầm ở Activity Lifecycle:**
-- **Dialog `AlertDialog` vs Dialog-themed Activity:** Mở một `AlertDialog` thuộc chính Activity A **không** kích hoạt `onPause()` của A (vì nó vẫn nằm trong cùng Activity A). Chỉ khi mở một **Activity khác** có theme trong suốt/Dialog đè lên thì A mới gọi `onPause()` (và không gọi `onStop()`).
-- **Multi-Window (Split-screen):** Từ Android 7 (API 24+), khi chia đôi màn hình, cả hai Activity đều `STARTED` nhưng chỉ 1 bên có focus là `RESUMED`; từ Android 10 (API 29+) trở đi, cả hai Activity hiển thị đồng thời có thể cùng ở trạng thái `RESUMED` (*multi-resume*).
+## 2. Chuyển màn hình Activity A → Activity B và các trường hợp dễ nhầm
 
-## 2. Thứ tự chuyển màn hình Activity A -> Activity B
-
-Trong luồng mở Activity B toàn màn hình từ A đang `RESUMED`:
+Khi Activity A đang `RESUMED` mở Activity B toàn màn hình:
 
 ```text
-A.onPause() -> B.onCreate() -> B.onStart() -> B.onResume() -> A.onStop()
+A.onPause() → B.onCreate() → B.onStart() → B.onResume() → A.onStop() → A.onSaveInstanceState()
 ```
 
-A phải `onPause()` trước để nhường tài nguyên/tương tác, nhưng chỉ `onStop()` sau khi B đã `onResume()` để tránh chớp màn hình đen. Dù vậy, không nên xem thứ tự callback này là cam kết tuyệt đối về thời điểm frame đầu tiên vẽ lên màn hình. Nếu B là Activity dạng Dialog/Translucent, `A.onStop()` sẽ không được gọi.
+A phải chạy xong `onPause()` để nhường quyền tương tác trước khi B khởi tạo, nhưng chỉ chạy `onStop()` **sau khi B đã `onResume()`** để tránh chớp màn hình đen.
+
+**Ba chi tiết hay bị hỏi trong phỏng vấn:**
+
+1. **`AlertDialog` vs Activity dạng Dialog/Translucent:** Mở `AlertDialog` thuộc chính Activity A **không** kích hoạt `A.onPause()` vì dialog nằm trong cùng cửa sổ của A. Chỉ khi mở một **Activity khác** có theme trong suốt/Dialog đè lên thì A mới gọi `onPause()` (và không gọi `onStop()`).
+2. **Multi-Window (Split-screen):** Từ Android 7 (API 24+), khi chia đôi màn hình, cả hai Activity đều `STARTED` và chỉ bên đang chạm là `RESUMED`; từ **Android 10 (API 29+)** trở đi, cả hai Activity hiển thị đồng thời có thể cùng ở trạng thái `RESUMED` (*multi-resume*).
+3. **Gọi `finish()` ngay trong `onCreate()`:** Hệ thống sẽ nhảy thẳng sang `onDestroy()`, **bỏ qua hoàn toàn** `onStart()`, `onResume()`, `onPause()` và `onStop()` (hay gặp ở màn Splash / điều hướng sớm khi chưa đăng nhập).
 
 ## 3. Fragment Lifecycle (Hai vòng đời tách biệt)
 
-Fragment có hai vòng đời riêng: **Fragment Instance Lifecycle** (`onAttach` -> `onDetach`) và **Fragment View Lifecycle** (`onCreateView` -> `onDestroyView`).
+Khác với Activity, Fragment tách riêng **vòng đời Instance** (`onAttach` → `onDetach`) và **vòng đời View** (`onCreateView` → `onDestroyView`) — xem hoạt ảnh điện thoại tương tác chi tiết tại [Activity & Fragment · Mục 1.2](./activity-fragment.md#12-fragment-controller-độc-lập-gắn-trên-cây-view).
 
-```text
-Instance: onAttach -> onCreate -------------------------------------------------> onDestroy -> onDetach
-                          |                                                           ^
-View:                     +-> onCreateView -> onViewCreated -> onViewStateRestored    |
-                              -> onStart -> onResume -> onPause -> onStop             |
-                              -> onDestroyView ---------------------------------------+
-                                     | (khi pop từ Back Stack)
-                                     +---> quay lại onCreateView
-```
+Ba nguyên tắc bắt buộc nhớ:
 
-- Khi Fragment bị `replace()` kèm `addToBackStack()`, cây View bị hủy (`onDestroyView()`) để trả RAM, nhưng instance Fragment vẫn sống. Lúc user nhấn Back quay lại, Fragment đi thẳng từ `onCreateView()` mà không chạy lại `onAttach()` hay `onCreate()`.
-- Vì View có thể bị hủy và tạo lại nhiều lần trong cùng một Fragment instance:
-  - Luôn set `_binding = null` trong `onDestroyView()` để không giữ cây View cũ gây memory leak.
-  - Luôn gắn Observer (`LiveData`, `repeatOnLifecycle`) với **`viewLifecycleOwner`** trong `onViewCreated()`, không gắn với `this` (Fragment instance) để tránh nhân đôi observer mỗi lần pop back stack.
-- Khi lồng Fragment bên trong một Fragment khác (như `ViewPager2` hoặc tab con), dùng **`childFragmentManager`** cho các Fragment con, và dùng **`parentFragmentManager`** (hoặc `supportFragmentManager` ở Activity) cho Fragment ngang cấp.
+- Khi Fragment vào Back Stack qua `replace().addToBackStack()`, chỉ **cây View bị hủy** (`onDestroyView()`) để trả RAM, còn **Instance vẫn sống trên Heap**. Lúc pop Back Stack, hệ thống không chạy lại `onAttach()`/`onCreate()` mà đi thẳng từ `onCreateView()`.
+- Trong `onDestroyView()`, luôn gán `_binding = null` (và gỡ `RecyclerView.Adapter` nếu giữ reference ở field Fragment) để tránh leak toàn bộ cây View cũ.
+- Luôn gắn Observer (`LiveData`, `repeatOnLifecycle`) với **`viewLifecycleOwner`** trong `onViewCreated()`, không gắn với `this` để tránh nhân đôi callback mỗi lần pop Back Stack.
 
-## 4. `onSaveInstanceState()` chạy khi nào?
+## 4. So sánh nhanh: Rotation vs Background vs Process Death vs `finish()`
 
-- Trước Android 9 (API 28): chạy trước `onStop()` (có thể trước hoặc sau `onPause()`).
-- Từ **Android 9 (API 28+) trở đi**: luôn chạy **sau `onStop()`**.
-- Hệ thống chỉ gọi `onSaveInstanceState()` khi Activity có khả năng bị hủy ngoài ý muốn và cần dựng lại (xoay màn hình, app vào background có nguy cơ bị kill). Khi user chủ động nhấn Back hoặc app gọi `finish()`, `onSaveInstanceState()` **không được gọi**.
+| Tình huống | `onSaveInstanceState()` | `onDestroy()` | `ViewModel` (RAM) | `SavedStateHandle` (OS Bundle) |
+|------------|-------------------------|---------------|-------------------|-------------------------------|
+| **Xoay màn hình / Đổi Dark Mode** | Có (sau `onStop()` từ API 28+) | Có (tạo lại Activity) | **Sống nguyên vẹn** | **Sống** |
+| **Bấm Home (App vào nền)** | Có (sau `onStop()` từ API 28+) | Không | **Sống** | **Sống** |
+| **Process Death (OS kill khi ở nền)** | Đã chạy lúc vào nền | **Không được gọi!** | **Chết (mất sạch)** | **Sống (OS khôi phục lại)** |
+| **User bấm Back / `finish()`** | **Không được gọi** | Có | **Chết (`onCleared()`)** | **Xóa sạch** |
+
+> **Lưu ý mốc API 28 (Android 9+):** Trước API 28, `onSaveInstanceState()` chạy trước `onStop()` (có thể trước hoặc sau `onPause()`). Từ Android 9 trở đi, `onSaveInstanceState()` **luôn chạy sau `onStop()`**.
 
 ## 5. ViewModel Lifecycle và lưu trữ trạng thái
 
-`ViewModel` sống trong `ViewModelStore` gắn với `ViewModelStoreOwner` (Activity, Fragment, hoặc Navigation Graph):
-- Sống sót qua **Configuration Change** (xoay màn hình, đổi Dark Mode, đổi ngôn ngữ) vì `ViewModelStore` được giữ lại qua `NonConfigurationInstances`.
+`ViewModel` nằm trong `ViewModelStore` gắn với `ViewModelStoreOwner` (Activity, Fragment, hoặc Navigation Graph):
+
+- **Sống sót qua Configuration Change** (xoay màn hình, đổi ngôn ngữ, đổi font/Dark Mode) vì `ViewModelStore` được hệ thống giữ lại qua `NonConfigurationInstances`.
 - Chỉ gọi `onCleared()` (tự hủy `viewModelScope`) khi Activity thực sự `finish()`, Fragment bị gỡ bỏ vĩnh viễn, hoặc Back Stack entry bị pop khỏi Navigation Graph.
-- **Chết cùng process khi xảy ra Process Death.** Để khôi phục trạng thái UI gọn nhẹ sau Process Death (ID màn hình, query tìm kiếm), kết hợp thêm **`SavedStateHandle`** trong `ViewModel`; còn dữ liệu nghiệp vụ dài hạn phải lưu vào Room/DataStore/Backend (xem [State recovery](./state-recovery.md)).
+- **Không chống được Process Death.** Để khôi phục trạng thái UI gọn nhẹ sau Process Death (ID màn hình, từ khóa tìm kiếm, tab đang chọn), kết hợp **`SavedStateHandle`** trong `ViewModel`; còn dữ liệu nghiệp vụ lớn phải lưu ở Room / DataStore / Server (xem [State recovery](./state-recovery.md)).
 
-## 6. Jetpack `LifecycleOwner` và `DefaultLifecycleObserver`
+## 6. Tách logic khỏi Activity bằng `DefaultLifecycleObserver`
 
-Thay vì nhồi hàng loạt lệnh bắt đầu/dừng (analytics, location, player) vào các hàm `onStart()`/`onStop()` của Activity, ta tách chúng thành component riêng implement **`DefaultLifecycleObserver`** rồi đăng ký vào `lifecycle.addObserver(...)`:
+Thay vì nhồi hàng loạt lệnh khởi tạo/dọn dẹp (GPS, analytics, media player) vào `onStart()`/`onStop()` của Activity khiến file phình to, hãy đóng gói chúng thành component độc lập implement **`DefaultLifecycleObserver`**:
 
 ```kotlin
 class LocationTracker(
@@ -89,11 +91,11 @@ class LocationTracker(
     }
 }
 
-// Trong Activity/Fragment:
+// Trong Activity hoặc Fragment (dùng viewLifecycleOwner cho UI component):
 viewLifecycleOwner.lifecycle.addObserver(LocationTracker(::handleLocation))
 ```
 
-*(Lưu ý: `@OnLifecycleEvent` cũ đã bị deprecated; hãy dùng `DefaultLifecycleObserver` hoặc `LifecycleEventObserver`.)*
+*(Lưu ý: `@OnLifecycleEvent` cũ dùng annotation processor/reflection đã bị deprecated; hãy dùng `DefaultLifecycleObserver` hoặc `LifecycleEventObserver`.)*
 
 Tham khảo: [The activity lifecycle](https://developer.android.com/guide/components/activities/activity-lifecycle), [Fragment lifecycle](https://developer.android.com/guide/fragments/lifecycle).
 

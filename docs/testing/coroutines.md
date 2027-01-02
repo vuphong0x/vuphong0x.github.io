@@ -1,6 +1,10 @@
 ---
 title: Test Coroutines & StateFlow
+mdx:
+  format: mdx
 ---
+
+import { CoroutinesTestDispatcherDemo } from '@site/src/components/testing/TestingVisuals';
 
 # Test Coroutines và StateFlow
 
@@ -29,6 +33,8 @@ class DelayedGreetingTest {
 
 - **`StandardTestDispatcher` vs `UnconfinedTestDispatcher`:** `StandardTestDispatcher` xếp coroutine mới vào hàng đợi (cần `runCurrent()`/`advanceUntilIdle()` để chạy, phù hợp khi cần assert trạng thái trung gian như `Loading`); `UnconfinedTestDispatcher` chạy ngay lập tức tới điểm suspend đầu tiên (tiện cho collector đơn giản nhưng dễ bỏ sót bước trung gian).
 - **`runCurrent()`, `advanceTimeBy()` và `advanceUntilIdle()`:** `runCurrent()` chạy công việc sẵn sàng tại mốc hiện tại; `advanceTimeBy(1_000)` tiến virtual time nhưng **không tự chạy task được schedule đúng tại mốc `t + 1_000`**, cần gọi thêm `runCurrent()` (đây là bẫy rất hay gặp từ `kotlinx-coroutines-test` 1.6+); `advanceUntilIdle()` chạy tới khi hết task trên scheduler. Khi code dùng `viewModelScope`, thay Main bằng test dispatcher (xem `MainDispatcherRule` tại [Unit test](./junit.md)) và luôn reset trong cleanup.
+
+<CoroutinesTestDispatcherDemo />
 
 Nguồn: [Testing Kotlin coroutines](https://developer.android.com/kotlin/coroutines/test).
 

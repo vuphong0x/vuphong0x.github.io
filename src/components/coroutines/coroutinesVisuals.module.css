@@ -1,0 +1,530 @@
+.demo {
+  margin: 1.25rem 0 1.75rem;
+  padding: 1.15rem 1.25rem;
+  border-radius: 14px;
+  border: 1px solid var(--ak-card-border);
+  background: var(--ak-card-bg);
+  box-shadow: var(--ak-card-shadow);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-bottom: 0.9rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--ak-card-border);
+}
+
+.titleGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.kicker {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ifm-color-primary);
+}
+
+.title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ifm-font-color-base);
+}
+
+.tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.2rem;
+  border-radius: 10px;
+  background: var(--ifm-background-color);
+  border: 1px solid var(--ak-card-border);
+}
+
+.tabBtn {
+  border: none;
+  background: transparent;
+  color: var(--ak-text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.35rem 0.7rem;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.tabBtn:hover {
+  color: var(--ifm-font-color-base);
+}
+
+.tabBtnActive {
+  background: var(--ifm-color-primary);
+  color: #ffffff;
+}
+
+[data-theme='dark'] .tabBtnActive {
+  color: #0b1610;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.9rem;
+}
+
+.btn {
+  border: 1px solid var(--ak-card-border);
+  background: var(--ifm-background-color);
+  color: var(--ifm-font-color-base);
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0.42rem 0.8rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--ifm-color-primary);
+  transform: translateY(-1px);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btnPrimary {
+  background: var(--ifm-color-primary);
+  border-color: var(--ifm-color-primary);
+  color: #ffffff;
+}
+
+[data-theme='dark'] .btnPrimary {
+  color: #0b1610;
+}
+
+.btnDanger {
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #ef4444;
+}
+
+.btnDanger:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.1);
+  border-color: #ef4444;
+}
+
+.checkboxLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  color: var(--ifm-font-color-base);
+  cursor: pointer;
+  margin-left: auto;
+  user-select: none;
+}
+
+.statusBar {
+  font-size: 0.85rem;
+  line-height: 1.5;
+  padding: 0.6rem 0.85rem;
+  border-radius: 9px;
+  background: var(--ifm-background-color);
+  border-left: 3px solid var(--ifm-color-primary);
+  color: var(--ifm-font-color-base);
+  margin-bottom: 0.9rem;
+}
+
+.statusBarDanger {
+  border-left-color: #ef4444;
+}
+
+/* ── Demo 1: Suspend vs Block & State Machine ── */
+.splitGrid {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 0.9rem;
+}
+
+.panel {
+  padding: 0.85rem;
+  border-radius: 10px;
+  border: 1px solid var(--ak-card-border);
+  background: var(--ifm-background-color);
+}
+
+.panelLabel {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ak-text-muted);
+  margin-bottom: 0.6rem;
+}
+
+.laneRow {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-bottom: 0.75rem;
+}
+
+.laneRow:last-child {
+  margin-bottom: 0;
+}
+
+.laneHead {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.laneTrack {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  height: 36px;
+}
+
+.slot {
+  border-radius: 6px;
+  border: 1px dashed var(--ak-card-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--ak-text-muted);
+  opacity: 0.45;
+  transition: all 0.28s ease;
+  text-align: center;
+  padding: 0 3px;
+}
+
+.slotDone {
+  opacity: 0.88;
+  border-style: solid;
+}
+
+.slotActive {
+  opacity: 1;
+  border-style: solid;
+  transform: scale(1.03);
+  box-shadow: 0 0 0 2px rgba(61, 220, 132, 0.28);
+}
+
+.slotRun {
+  background: rgba(27, 156, 90, 0.16);
+  border-color: var(--ifm-color-primary);
+  color: var(--ifm-font-color-base);
+}
+
+.slotUi {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: #3b82f6;
+  color: var(--ifm-font-color-base);
+}
+
+.slotIo {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: #f59e0b;
+  color: var(--ifm-font-color-base);
+}
+
+.slotBlocked {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: #ef4444;
+  color: #ef4444;
+}
+
+.heapBox {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.78rem;
+}
+
+.heapRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.38rem 0.55rem;
+  border-radius: 6px;
+  border: 1px solid var(--ak-card-border);
+  background: var(--ak-card-bg);
+  transition: border-color 0.25s ease, background 0.25s ease;
+}
+
+.heapRowHighlight {
+  border-color: var(--ifm-color-primary);
+  background: rgba(27, 156, 90, 0.1);
+}
+
+.uiPulse {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ifm-color-primary);
+}
+
+.dotLive {
+  animation: pulseDot 1s ease-in-out infinite;
+}
+
+.dotBlocked {
+  background: #ef4444;
+}
+
+@keyframes pulseDot {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.45); opacity: 0.55; }
+}
+
+/* ── Demo 2: LaunchStart & Async Race ── */
+.logBox {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.8rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 8px;
+  background: var(--ak-card-bg);
+  border: 1px solid var(--ak-card-border);
+  min-height: 112px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.logLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.22rem 0.45rem;
+  border-radius: 5px;
+  animation: slideIn 0.22s ease;
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateX(-6px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.threadBadge {
+  font-size: 0.7rem;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.threadMain {
+  background: rgba(59, 130, 246, 0.16);
+  color: #3b82f6;
+}
+
+.threadWorker {
+  background: rgba(245, 158, 11, 0.18);
+  color: #d97706;
+}
+
+[data-theme='dark'] .threadWorker {
+  color: #fbbf24;
+}
+
+.threadCancel {
+  background: rgba(239, 68, 68, 0.16);
+  color: #ef4444;
+}
+
+.barGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.barItem {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+
+.barMeta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.barTrack {
+  height: 16px;
+  border-radius: 999px;
+  background: var(--ak-card-bg);
+  border: 1px solid var(--ak-card-border);
+  overflow: hidden;
+  position: relative;
+}
+
+.barFill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.08s linear;
+}
+
+.barFillPrimary {
+  background: var(--ifm-color-primary);
+}
+
+.barFillBlue {
+  background: #3b82f6;
+}
+
+.barFillAmber {
+  background: #f59e0b;
+}
+
+.timerChip {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  background: var(--ifm-background-color);
+  border: 1px solid var(--ak-card-border);
+  margin-left: auto;
+}
+
+/* ── Demo 3: Job vs SupervisorJob Tree ── */
+.treeWrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.75rem 0.5rem 0.5rem;
+  border-radius: 10px;
+  border: 1px solid var(--ak-card-border);
+  background: var(--ifm-background-color);
+}
+
+.parentNode {
+  min-width: 220px;
+  text-align: center;
+  padding: 0.65rem 1rem;
+  border-radius: 10px;
+  border: 2px solid var(--ak-card-border);
+  background: var(--ak-card-bg);
+  transition: all 0.25s ease;
+}
+
+.treeSvg {
+  width: 100%;
+  max-width: 520px;
+  height: 46px;
+  overflow: visible;
+}
+
+.childrenGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 580px;
+}
+
+.childNode {
+  padding: 0.65rem 0.7rem;
+  border-radius: 10px;
+  border: 2px solid var(--ak-card-border);
+  background: var(--ak-card-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  transition: all 0.25s ease;
+}
+
+.nodeTitle {
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.nodeState {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.nodeRunning {
+  border-color: #3b82f6;
+  background: rgba(59, 130, 246, 0.08);
+}
+
+.nodeCompleted {
+  border-color: var(--ifm-color-primary);
+  background: rgba(27, 156, 90, 0.1);
+}
+
+.nodeFailed {
+  border-color: #ef4444;
+  background: rgba(239, 68, 68, 0.12);
+}
+
+.nodeCancelled {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.1);
+  opacity: 0.85;
+}
+
+.miniBar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--ak-card-border);
+  overflow: hidden;
+}
+
+.miniBarFill {
+  height: 100%;
+  transition: width 0.12s linear, background 0.2s ease;
+}
+
+@media (max-width: 720px) {
+  .splitGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .childrenGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .treeSvg {
+    display: none;
+  }
+
+  .checkboxLabel {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo *, .demo *::before, .demo *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

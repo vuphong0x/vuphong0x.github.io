@@ -1,6 +1,10 @@
 ---
 title: Offline-first & đồng bộ
+mdx:
+  format: mdx
 ---
+
+import { OfflineFirstSyncDemo } from '@site/src/components/data/DataVisuals';
 
 # Offline-first: dữ liệu, outbox và retry
 
@@ -25,6 +29,8 @@ Ví dụ chat: trong **một transaction local**, ghi message `PENDING` và mộ
 State như `PENDING`, `SENDING`, `SENT`, `FAILED` cần định nghĩa rõ. Đừng để `SENDING` bị kẹt mãi sau process death: có thể dùng lease/timeout và cơ chế reconcile phù hợp.
 
 Đây là phác thảo thiết kế, cần backend hỗ trợ idempotency. Transaction Room không thể atomic cùng một remote HTTP commit. `enqueueUniqueWork()` cũng không bảo đảm thao tác trên server chỉ xảy ra một lần.
+
+<OfflineFirstSyncDemo />
 
 ## Ví dụ transaction local và khoảng hở remote {#local-transaction}
 

@@ -1,7 +1,11 @@
 ---
 title: Coroutines, WorkManager và Foreground Service
 sidebar_position: 8
+mdx:
+  format: mdx
 ---
+
+import { BackgroundWorkSelectorDemo } from '@site/src/components/android-core/ActivityFragmentVisuals';
 
 # Chọn background work theo yêu cầu thực thi
 
@@ -22,6 +26,8 @@ Trong cùng tính năng upload có nhiều công việc khác nhau:
 | Phát nhạc khi tắt màn hình | Phiên playback người dùng nhận biết | Media3 và service/session phù hợp |
 
 Không có một API thay thế mọi hàng. Coroutine là cơ chế thực thi; WorkManager là persistent scheduler; Service là component do Android quản lý. Một Worker vẫn có thể dùng coroutine, và một Service vẫn phải quản lý việc chuyển thread.
+
+<BackgroundWorkSelectorDemo />
 
 Nguồn lựa chọn: [Background work](https://developer.android.com/develop/background-work).
 

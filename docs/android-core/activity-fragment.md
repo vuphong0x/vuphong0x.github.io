@@ -1,7 +1,16 @@
 ---
 title: Activity & Fragment
 sidebar_position: 1
+mdx:
+  format: mdx
 ---
+
+import {
+  ActivityRenderPipelineDemo,
+  FragmentDualLifecycleDemo,
+  FragmentTransactionDemo,
+  FragmentLeakAndFlowDemo,
+} from '@site/src/components/android-core/ActivityFragmentVisuals';
 
 # Activity & Fragment
 
@@ -13,27 +22,7 @@ sidebar_position: 1
 
 `Activity` không trực tiếp vẽ View lên màn hình mà đóng vai trò bộ điều phối kết nối app với `ActivityTaskManagerService` (ATMS) và `WindowManagerService` (WMS).
 
-```text
-+-------------------------------------------------------------+
-|                         Activity                            |
-|  +-------------------------------------------------------+  |
-|  |             PhoneWindow (kế thừa Window)              |  |
-|  |  +-------------------------------------------------+  |  |
-|  |  |              DecorView (FrameLayout)            |  |  |
-|  |  |  +---------------------+  +------------------+  |  |  |
-|  |  |  |   Action Bar/Title  |  | Content          |  |  |  |
-|  |  |  +---------------------+  | (R.id.content)   |  |  |  |
-|  |  |                           +------------------+  |  |  |
-|  |  +-------------------------------------------------+  |  |
-|  +-------------------------------------------------------+  |
-+-------------------------------------------------------------+
-                               |
-                         ViewRootImpl
-                               |
-                   WindowManagerService (WMS)
-                               |
-                          SurfaceFlinger
-```
+<ActivityRenderPipelineDemo />
 
 1. **`Window` và `PhoneWindow`:** `Window` là abstract class đại diện cho một cửa sổ hiển thị; `PhoneWindow` là bản cài đặt chuẩn trong AOSP quản lý giao diện của Activity.
 2. **`DecorView`:** Là root view của cả cửa sổ (kế thừa `FrameLayout`), chia làm vùng cho hệ thống (Status Bar, Navigation Bar, Action Bar) và container `android.R.id.content`.
@@ -45,6 +34,8 @@ sidebar_position: 1
 Khác với Activity, `Fragment` **không phải là một `Context`**. Nó là một controller quản lý một cây View con được gắn vào container của Activity thông qua `FragmentManager`. Mọi sự kiện từ OS (lifecycle, input, intent result) đều đi qua Activity trước khi chuyển tiếp xuống Fragment.
 
 Điểm dễ nhầm nhất của Fragment là nó có **hai vòng đời tách biệt**: vòng đời instance (`onAttach` -> `onDetach`) và vòng đời View (`onCreateView` -> `onDestroyView`). Khi Fragment vào Back Stack, View bị hủy để trả RAM nhưng instance vẫn giữ nguyên trong bộ nhớ; lúc pop Back Stack, hệ thống chỉ chạy lại từ `onCreateView()`.
+
+<FragmentDualLifecycleDemo />
 
 ### 1.3 Single-Activity vs Multi-Activity
 
@@ -76,6 +67,8 @@ Chi tiết đầy đủ các callback xem tại [Android Lifecycle](./lifecycle.
 | `replace()` | Gỡ toàn bộ View cũ trong container rồi gắn View mới | Có `addToBackStack()`: gọi `onDestroyView()`, giữ instance. Không có: hủy hẳn (`onDestroy`, `onDetach`) | Điều hướng màn hình tuần tự |
 | `show()` / `hide()` | Đổi `View.VISIBLE` / `View.GONE`, giữ nguyên cây View | **Không đổi lifecycle**, chỉ gọi `onHiddenChanged(hidden)` | Tab / BottomNavigation muốn giữ scroll và input (cần tự pause video/animation trong `onHiddenChanged`) |
 | `detach()` / `attach()` | Tách hoặc gắn lại cây View vào hierarchy | `detach` gọi `onDestroyView()`; `attach` chạy lại từ `onCreateView()` | Adapter cũ muốn giải phóng RAM của View nhưng giữ instance |
+
+<FragmentTransactionDemo />
 
 ### 3.2 `childFragmentManager` vs `parentFragmentManager` vs `supportFragmentManager`
 
@@ -187,6 +180,8 @@ viewLifecycleOwner.lifecycleScope.launch {
 ```
 
 Khi View xuống dưới `STARTED`, block bên trong bị hủy hoàn toàn; khi quay lại `STARTED`, block tự chạy lại từ đầu.
+
+<FragmentLeakAndFlowDemo />
 
 ## 6. Câu hỏi phỏng vấn Senior
 

@@ -1,6 +1,10 @@
 ---
 title: MVVM và MVI — state, reducer và concurrency
+mdx:
+  format: mdx
 ---
+
+import { SearchRaceConditionDemo } from '@site/src/components/architecture/ArchitectureVisuals';
 
 # MVVM và MVI: so sánh trên cùng một bài toán
 
@@ -31,6 +35,8 @@ Response A về chậm hơn → nếu ghi đè vô điều kiện, UI lại hi�
 ```
 
 Một reducer không tự biết response nào thuộc query hiện tại. Cần identity/version và policy cho request cũ. Có thể cancel previous nếu API hợp tác, đồng thời kiểm tra identity để tránh stale result ở boundary cần thiết. Với side effect đã commit ở server, cancellation không đảo ngược thao tác đó.
+
+<SearchRaceConditionDemo />
 
 ## 3. Reducer thuần với request version {#reducer}
 

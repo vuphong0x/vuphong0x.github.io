@@ -4,41 +4,86 @@ title: CI/CD, release gates và rollback
 
 # CI/CD: từ bằng chứng ở PR đến rollout có kiểm soát
 
-Pipeline tự động chạy lệnh; nó không tự bảo đảm build tái lập, test đủ hoặc merge bị chặn. Những điều đó cần cấu hình toolchain, dependency, branch/ruleset và release gate cụ thể. Một pipeline xanh chỉ hỗ trợ kết luận trong phạm vi các check thực sự chạy.
+Pipeline tự động chạy lệnh; nó không tự bảo đảm build tái lập, test đủ hoặc merge bị chặn. Những điều đó cần cấu hình toolchain, dependency, branch protection và release gate cụ thể. Một dấu tích xanh trên CI chỉ có giá trị trong phạm vi các check thực sự chạy.
 
-## 1. Thiết kế các tầng kiểm chứng
+## 1. Thiết kế các tầng kiểm chứng (Quality Gates)
 
-| Giai đoạn | Check cần chọn theo rủi ro | Artifact nên giữ |
+| Giai đoạn | Check cần chọn theo rủi ro | Artifact nên lưu giữ |
 | --- | --- | --- |
-| Pull request | Compile, unit/contract tests, static checks phù hợp | Test report, lỗi có thể tái hiện |
-| Integration | DB migration, HTTP contract, UI/lifecycle trên môi trường chọn trước | Logs đã redact, schema, report thiết bị |
-| Release candidate | Release config, minification, signing, smoke journeys | APK/AAB, mapping/symbols, version/config |
-| Rollout | Chất lượng theo cohort và metric sản phẩm | Crash/ANR, startup, sync failure và quyết định dừng |
+| **Pull Request** | Compile, unit/contract tests, Detekt/ktlint, Android Lint | Test report, báo cáo lỗi tái hiện được |
+| **Integration / Nightly** | Room DB migration, HTTP contract, UI/lifecycle test trên emulator | Logs đã redact, schema diff, video/screenshot lỗi |
+| **Release Candidate** | Bản release có R8 (`minifyEnabled`), signing, smoke test hành trình lõi | AAB/APK, `mapping.txt` & native symbols, commit SHA |
+| **Staged Rollout** | Theo dõi 1% → 5% → 20% → 100% theo cohort phiên bản | Crash-free, ANR, startup P95, tỉ lệ lỗi sync/thanh toán |
 
-Build debug thành công không chứng minh artifact minified release đúng. Migration cần được thử từ các schema đang hỗ trợ, không chỉ cài app mới. Giữ versioning/source revision để trace report production về đúng artifact.
+> Build debug pass **không** chứng minh bản release có R8 chạy đúng (rất dễ thiếu keep-rules cho DTO/reflection/JNI). Migration cũng phải được test nâng cấp từ các schema cũ đang lưu hành, không chỉ cài mới từ đầu.
 
-## 2. Toolchain và dependency
+## 2. Mẫu pipeline GitHub Actions chuẩn cho Android
 
-Pin phiên bản công cụ/dependency theo policy project, dùng Gradle Wrapper (kèm `gradle/actions/wrapper-validation` chống sửa `gradle-wrapper.jar` trên PR) và dùng `gradle/actions/setup-gradle@v4` cùng Gradle Build Cache để rút ngắn thời gian build. Cache giúp tốc độ nhưng cũng cần phân biệt cold/warm behavior khi điều tra lỗi. Không tuyên bố mọi runner có môi trường “giống hệt” nếu image hoặc dependency vẫn thay đổi ngoài kiểm soát.
+Một cấu hình nền tảng rõ ràng: xác thực `gradle-wrapper.jar`, bật Gradle Build Cache (`setup-gradle@v4`), tách riêng job PR và job Release có quyền tối thiểu:
 
-Tên task như `testDebugUnitTest`, `assembleDebug`, `bundleRelease` phụ thuộc Android project/variant; cần đặt check đúng source set và variant thay vì chỉ chạy mỗi debug.
+```yaml
+name: Android CI
 
-## 3. Signing và credential
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
 
-Tách **Upload Key** (CI giữ để ký AAB tải lên Play Console, có thể reset nếu lộ) và **App Signing Key** (Google Play App Signing giữ để ký bản phân phối tới người dùng cuối). Credential có quyền tối thiểu, không lộ trong command log, artifact hoặc PR không tin cậy. Base64 chỉ là encoding, không phải encryption; quyền đọc secret/runner và lifetime file tạm mới là phần cần kiểm soát.
+permissions:
+  contents: read
 
-Chỉ cấp quyền release cho job/environment cần nó. Review third-party actions, inputs, permissions và version được pin theo policy. Không chạy release credential trên code PR từ nguồn không tin cậy mà không có boundary phù hợp.
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # Chống tấn công sửa đổi gradle-wrapper.jar trên PR lạ
+      - uses: gradle/actions/wrapper-validation@v4
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Run Unit Tests & Lint
+        run: ./gradlew testDebugUnitTest lintDebug --stacktrace
+
+      - name: Verify Release Compilation & R8 Shrinking
+        if: github.event_name == 'push'
+        run: ./gradlew bundleRelease --stacktrace
+
+      - name: Upload R8 Mapping (cho Crashlytics / Play Console)
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-mapping
+          path: app/build/outputs/mapping/release/mapping.txt
+```
+
+Pin phiên bản toolchain/dependency theo policy dự án; lưu ý tên task (`testDebugUnitTest`, `bundleRelease`) có thể khác nhau khi app có `productFlavors` (`prodRelease`, `stagingDebug`).
+
+## 3. Signing và quản lý Credential
+
+- Tách biệt **Upload Key** (CI giữ để ký AAB tải lên Play Console — có thể xin Google reset nếu lộ) và **App Signing Key** (Google Play App Signing quản lý để ký bản phân phối tới người dùng cuối).
+- Giới hạn quyền release secret chỉ trong `environment: production` có approval; **tuyệt đối không** giải mã keystore trên workflow `pull_request` mở từ fork bên ngoài.
+- Base64 chỉ là encoding, không phải mã hóa; xóa file keystore tạm ngay sau bước ký và đảm bảo không in mật khẩu ra stdout/log.
 
 Nguồn: [Android app signing](https://developer.android.com/studio/publish/app-signing).
 
-## 4. Rollout và rollback có giới hạn
+## 4. Staged Rollout và Rollback có giới hạn trên Android
 
-Trước rollout, định nghĩa metric/stop condition, thời gian quan sát và owner. Ví dụ pending-sync age tăng, migration crash ở một phiên bản cũ hoặc send success giảm theo cohort có thể quan trọng hơn crash-free rate toàn app.
+Trước khi bấm rollout, chốt sẵn **ngưỡng dừng (*stop condition*)**, thời gian quan sát và người chịu trách nhiệm. Đừng chỉ nhìn mỗi Crash-free toàn app — hãy soi theo cohort phiên bản mới: tuổi trung bình của outbox sync, crash migration từ bản cũ, hoặc tỉ lệ thất bại thanh toán.
 
-Trên Google Play, hệ thống **không cho phép downgrade `versionCode`** cho người dùng đã cập nhật bản lỗi: dừng rollout (halt) chỉ chặn phân phối cho người dùng mới. Để khắc phục cho người đã cập nhật, cần tắt nhanh qua **Feature Flag / Remote Config** hoặc đẩy bản hotfix có **`versionCode` cao hơn** kết hợp **In-App Updates API** (chế độ Immediate khi lỗi nghiêm trọng). Rollback client cũng không tự đảo ngược schema/server changes đã áp dụng; backend cần giữ tương thích ngược với các phiên bản cũ còn lưu hành.
+> **Sự thật quan trọng về Rollback trên Google Play:** Play Store **không cho phép hạ `versionCode`** đối với người dùng đã cài bản lỗi. Nút **Halt Rollout** chỉ ngăn người dùng mới tải về. Để cứu người đã cập nhật, bạn cần 1 trong 2 phương án đã chuẩn bị từ trước:
+> 1. Tắt tính năng lỗi tức thì qua **Feature Flag / Remote Config** (kill switch).
+> 2. Đẩy bản hotfix có **`versionCode` cao hơn** kết hợp **Play In-App Updates API** (chế độ `IMMEDIATE` cho lỗi nghiêm trọng).
+>
+> Đồng thời, backend luôn phải giữ tương thích ngược (*backward compatibility*) vì các phiên bản app cũ vẫn tồn tại ngoài thị trường nhiều tuần đến nhiều tháng.
 
 ## 5. Bài tập release review
 
-Chuẩn bị release thêm outbox và auth refresh. Ghi check ở PR, check integration, artifact release cần lưu, cohort theo dõi và cách xử lý nếu app cũ không đọc được schema mới. Chỉ ra gate nào do pipeline thực thi và gate nào cần cấu hình repository/store riêng.
+Chuẩn bị release tính năng thêm Outbox đồng bộ và Auth Refresh 401. Liệt kê: (1) check bắt buộc ở PR, (2) check ở bản Release Candidate (gồm R8 + `mapping.txt`), (3) metric theo dõi trong 24h đầu ở mức rollout 5%, và (4) kịch bản xử lý nếu bản mới gặp lỗi migration từ schema cũ.
 
-Đọc tiếp: [test strategy](../testing/test-strategy.md), [observability](./analytics.md), [legacy refactor](./legacy-code.md), [capstone](../interview/senior-capstone.md).
+Đọc tiếp: [Test strategy](../testing/test-strategy.md) · [Observability](./analytics.md) · [Legacy refactor](./legacy-code.md) · [Capstone](../interview/senior-capstone.md).

@@ -1,7 +1,14 @@
 ---
 title: Kotlin Flows
 sidebar_position: 3
+mdx:
+  format: mdx
 ---
+
+import {
+  FlowBackpressureDemo,
+  FlowColdHotDemo,
+} from '@site/src/components/kotlin/FlowVisuals';
 
 # Flows
 
@@ -200,6 +207,8 @@ Về cancellation, `flow { ... }` tự kiểm tra `ensureActive()` ở mỗi l�
 
 Khi producer phát nhanh hơn consumer xử lý, ta có `buffer()` (cho producer chạy trước trong giới hạn buffer), `conflate()` (bỏ giá trị trung gian, giữ giá trị mới nhất), và `collectLatest()` (hủy block xử lý cũ khi có giá trị mới). Xem phân tích chi tiết ở [Flow theo lifecycle](./flow-lifecycle.md#backpressure).
 
+<FlowBackpressureDemo />
+
 Tham khảo: [Flow exceptions & cancellation](https://kotlinlang.org/docs/flow.html#flow-exceptions).
 
 ## 5. Cold Flow vs Hot Flow
@@ -207,6 +216,8 @@ Tham khảo: [Flow exceptions & cancellation](https://kotlinlang.org/docs/flow.h
 **Cold Flow (`Flow`)** chỉ chạy producer khi có người gọi `collect()`, và mỗi collector kích hoạt một lần chạy độc lập (ví dụ gọi API một lần, truy vấn Room).
 
 **Hot Flow (`StateFlow`, `SharedFlow`)** chia sẻ cùng một luồng dữ liệu cho nhiều subscriber. Tuy nhiên không phải Hot Flow nào cũng chạy sẵn khi chưa có collector: nếu tạo từ Cold Flow bằng `stateIn`/`shareIn` với `SharingStarted.WhileSubscribed` hoặc `Lazily`, upstream chỉ chạy khi có subscriber đầu tiên và có thể dừng khi hết subscriber (xem [Flow theo lifecycle](./flow-lifecycle.md#cold-hot)).
+
+<FlowColdHotDemo />
 
 ## 6. `StateFlow` vs `SharedFlow`
 

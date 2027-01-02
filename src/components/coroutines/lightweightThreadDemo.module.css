@@ -1,0 +1,441 @@
+.demo {
+  margin: 1.25rem 0 1.75rem;
+  padding: 1.15rem 1.25rem;
+  border-radius: 14px;
+  border: 1px solid var(--ak-card-border);
+  background: var(--ak-card-bg);
+  box-shadow: var(--ak-card-shadow);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  margin-bottom: 0.9rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--ak-card-border);
+}
+
+.titleGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.kicker {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ifm-color-primary);
+}
+
+.title {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--ifm-font-color-base);
+}
+
+.scaleTabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.22rem;
+  border-radius: 10px;
+  background: var(--ifm-background-color);
+  border: 1px solid var(--ak-card-border);
+}
+
+.scaleBtn {
+  border: none;
+  background: transparent;
+  color: var(--ak-text-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.35rem 0.7rem;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.scaleBtn:hover {
+  color: var(--ifm-font-color-base);
+}
+
+.scaleBtnActive {
+  background: var(--ifm-color-primary);
+  color: #ffffff;
+}
+
+[data-theme='dark'] .scaleBtnActive {
+  color: #0b1610;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  margin-bottom: 0.85rem;
+}
+
+.controlGroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.btn {
+  border: 1px solid var(--ak-card-border);
+  background: var(--ifm-background-color);
+  color: var(--ifm-font-color-base);
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.38rem 0.74rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--ifm-color-primary);
+  transform: translateY(-1px);
+}
+
+.btnPrimary {
+  background: var(--ifm-color-primary);
+  border-color: var(--ifm-color-primary);
+  color: #ffffff;
+}
+
+[data-theme='dark'] .btnPrimary {
+  color: #0b1610;
+}
+
+.speedGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.18rem;
+  border-radius: 8px;
+  border: 1px solid var(--ak-card-border);
+  background: var(--ifm-background-color);
+}
+
+.speedBtn {
+  border: none;
+  background: transparent;
+  color: var(--ak-text-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.22rem 0.48rem;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.speedBtnActive {
+  background: rgba(27, 156, 90, 0.18);
+  color: var(--ifm-color-primary);
+}
+
+.narration {
+  font-size: 0.84rem;
+  line-height: 1.55;
+  padding: 0.65rem 0.85rem;
+  border-radius: 9px;
+  background: var(--ifm-background-color);
+  border-left: 3px solid var(--ifm-color-primary);
+  color: var(--ifm-font-color-base);
+  margin-bottom: 0.9rem;
+}
+
+.narrationDanger {
+  border-left-color: #ef4444;
+}
+
+/* ── Side-by-side Comparison Grid ── */
+.compareGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.sideCard {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  border: 1px solid var(--ak-card-border);
+  background: var(--ifm-background-color);
+  overflow: hidden;
+}
+
+.sideCardDanger {
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+.sideCardGood {
+  border-color: rgba(27, 156, 90, 0.42);
+}
+
+.sideHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.58rem 0.8rem;
+  background: var(--ak-card-bg);
+  border-bottom: 1px solid var(--ak-card-border);
+}
+
+.sideTitle {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ifm-font-color-base);
+}
+
+.badge {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.badgeRed {
+  background: rgba(239, 68, 68, 0.15);
+  color: #ef4444;
+}
+
+.badgeAmber {
+  background: rgba(245, 158, 11, 0.16);
+  color: #d97706;
+}
+
+[data-theme='dark'] .badgeAmber {
+  color: #fbbf24;
+}
+
+.badgeGreen {
+  background: rgba(27, 156, 90, 0.16);
+  color: var(--ifm-color-primary);
+}
+
+.stageSvg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* ── SVG Surfaces & Typography ── */
+.svgBox {
+  fill: var(--ak-card-bg);
+  stroke: var(--ak-card-border);
+  stroke-width: 1.4;
+  transition: stroke 0.22s ease, fill 0.22s ease;
+}
+
+.svgBoxGreen {
+  stroke: var(--ifm-color-primary);
+  fill: rgba(27, 156, 90, 0.08);
+}
+
+.svgBoxRed {
+  stroke: #ef4444;
+  fill: rgba(239, 68, 68, 0.1);
+}
+
+.svgBoxAmber {
+  stroke: #f59e0b;
+  fill: rgba(245, 158, 11, 0.09);
+}
+
+.svgSlot {
+  fill: var(--ifm-background-color);
+  stroke: var(--ak-card-border);
+  stroke-width: 1.2;
+  transition: stroke 0.22s ease, fill 0.22s ease;
+}
+
+.svgTitle {
+  fill: var(--ifm-font-color-base);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.svgSub {
+  fill: var(--ak-text-muted);
+  font-size: 9.5px;
+  font-weight: 600;
+}
+
+.svgMono {
+  fill: var(--ifm-font-color-base);
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+.svgPath {
+  fill: none;
+  stroke: var(--ak-card-border);
+  stroke-width: 1.8;
+  stroke-dasharray: 4 4;
+}
+
+.svgPathGreen {
+  fill: none;
+  stroke: var(--ifm-color-primary);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+  animation: dashFlow 0.75s linear infinite;
+}
+
+.svgPathAmber {
+  fill: none;
+  stroke: #f59e0b;
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+  animation: dashFlow 0.85s linear infinite;
+}
+
+@keyframes dashFlow {
+  from {
+    stroke-dashoffset: 18;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.pillMover {
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ── Bottom Metrics per Side ── */
+.sideMetrics {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.65rem 0.8rem 0.75rem;
+  background: var(--ak-card-bg);
+  border-top: 1px solid var(--ak-card-border);
+}
+
+.meterRow {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+}
+
+.meterHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.74rem;
+  color: var(--ak-text-muted);
+}
+
+.meterHead strong {
+  font-family: var(--ifm-font-family-monospace);
+  color: var(--ifm-font-color-base);
+}
+
+.meterDanger {
+  color: #ef4444 !important;
+}
+
+.meterGood {
+  color: var(--ifm-color-primary) !important;
+}
+
+.meterTrack {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--ifm-background-color);
+  border: 1px solid var(--ak-card-border);
+  overflow: hidden;
+}
+
+.meterFill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+.meterFillRed {
+  background: linear-gradient(90deg, #f59e0b, #ef4444);
+}
+
+.meterFillGreen {
+  background: var(--ifm-color-primary);
+}
+
+.statPair {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.74rem;
+  color: var(--ak-text-muted);
+  padding-top: 0.15rem;
+}
+
+.statPair strong {
+  font-family: var(--ifm-font-family-monospace);
+  color: var(--ifm-font-color-base);
+}
+
+/* ── Takeaway Strip ── */
+.takeaways {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin-top: 0.85rem;
+}
+
+.takeawayItem {
+  padding: 0.55rem 0.7rem;
+  border-radius: 9px;
+  border: 1px solid var(--ak-card-border);
+  background: var(--ifm-background-color);
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+}
+
+.takeawayLabel {
+  font-size: 0.69rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ifm-color-primary);
+}
+
+.takeawayText {
+  font-size: 0.77rem;
+  line-height: 1.42;
+  color: var(--ifm-font-color-base);
+}
+
+@media (max-width: 780px) {
+  .compareGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .takeaways {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo *,
+  .demo *::before,
+  .demo *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

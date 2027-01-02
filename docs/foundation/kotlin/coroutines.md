@@ -1,7 +1,16 @@
 ---
 title: Kotlin Coroutines
 sidebar_position: 2
+mdx:
+  format: mdx
 ---
+
+import {
+  LightweightThreadDemo,
+  CoroutinesMechanismDemo,
+  LaunchAsyncStartDemo,
+  JobSupervisorDemo,
+} from '@site/src/components/coroutines/CoroutinesVisuals';
 
 # Kotlin Coroutines
 
@@ -13,7 +22,13 @@ Coroutine là cơ chế xử lý bất đồng bộ trong Kotlin, cho phép vi�
 
 **a. Lightweight Thread**
 
-Mỗi OS Thread cần cấp phát vùng stack riêng (khoảng 1MB) và chuyển ngữ cảnh (Context Switching) ở mức OS tốn tài nguyên. Coroutine thực chất là các object nhỏ trên JVM Heap, chạy ghép trên một số lượng ít OS Thread trong pool qua cơ chế suspension, state machine và dispatcher scheduling. Khi gặp lệnh chờ I/O hoặc `delay()`, coroutine tạm ngưng (*suspend*) và trả lại Thread cho coroutine khác chạy tiếp thay vì block Thread.
+Coroutine thường được ví là **"lightweight thread" (luồng siêu nhẹ)** vì nó cho cảm giác chạy nhiều tác vụ đồng thời giống như thread, nhưng thực chất **không tạo thêm OS Thread mới** mà nhẹ hơn rất nhiều về cả bộ nhớ lẫn chi phí chuyển đổi.
+
+Cụ thể, mỗi OS Thread cần một vùng nhớ stack riêng (khoảng 1 MB) và mỗi lần hệ điều hành chuyển qua lại giữa các thread (*context switching*) đều tốn chi phí CPU, nên tạo hàng nghìn thread cùng lúc rất dễ ngốn RAM hoặc làm chậm ứng dụng. Ngược lại, mỗi coroutine chỉ là một object gọn nhẹ trên JVM Heap (~vài trăm byte); hàng nghìn coroutine có thể luân phiên dùng chung một vài OS Thread có sẵn trong pool nhờ **Dispatcher** điều phối.
+
+Để ít OS Thread vẫn gánh được rất nhiều coroutine như vậy, cốt lõi nằm ở cơ chế **tạm ngưng (*suspend*)**: khi gặp lệnh chờ I/O hoặc `delay()`, coroutine không khóa cứng thread (*block*) như cách truyền thống. Thay vào đó, nó lưu trạng thái hiện tại ra Heap rồi **trả thread lại ngay** cho coroutine khác chạy tiếp; khi dữ liệu sẵn sàng, coroutine mới được đánh thức (*resume*) để chạy nốt trên một thread rảnh trong pool.
+
+<LightweightThreadDemo />
 
 **b. Bản chất `suspend` function: CPS và State Machine**
 
@@ -31,6 +46,8 @@ fun getUser(id: String, continuation: Continuation<User>): Any?
 ```
 
 `Continuation` đóng vai trò như callback lưu `CoroutineContext`, bước hiện tại (`label`) và các biến cục bộ cần dùng lại sau điểm suspend. Bên trong hàm có nhiều điểm suspend, compiler sinh ra một State Machine chạy theo `label`: khi tạm ngưng nó lưu `label` tiếp theo rồi `return COROUTINE_SUSPENDED`; lúc có kết quả, hệ thống gọi `resumeWith(result)` để quay lại đúng `label` đó.
+
+<CoroutinesMechanismDemo />
 
 ```kotlin
 interface Continuation<in T> {
@@ -169,6 +186,8 @@ fun main() = runBlocking {
 
 Tham khảo: [Composing suspending functions](https://kotlinlang.org/docs/composing-suspending-functions.html), [CoroutineStart.DEFAULT](https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-core/kotlinx.coroutines/-coroutine-start/-d-e-f-a-u-l-t/).
 
+<LaunchAsyncStartDemo />
+
 ## 3. Quản lý Context, Scope và Dispatchers {#senior-dispatch}
 
 **Q: Phân biệt `Main`, `IO`, `Default`, `Unconfined`?**
@@ -209,6 +228,8 @@ Với `Job` mặc định (và `coroutineScope {}`), một child coroutine lỗi
 Có hai lỗi rất hay gặp:
 1. Viết `viewModelScope.launch(SupervisorJob()) { ... }` sẽ tạo một `SupervisorJob` mồ côi, cắt đứt quan hệ cha-con khiến coroutine không bị hủy khi `viewModelScope` bị clear. Thay vào đó, gắn `SupervisorJob()` vào `CoroutineScope` hoặc dùng `supervisorScope { ... }`.
 2. `supervisorScope` chỉ cô lập lỗi giữa các child, không tự bắt exception khi gọi `deferred.await()`. Nếu exception thoát ra khỏi chính block `supervisorScope`, toàn bộ scope vẫn fail và hủy các child đang chạy.
+
+<JobSupervisorDemo />
 
 **Q: Handle exception đúng cách trong Coroutine như thế nào?**
 

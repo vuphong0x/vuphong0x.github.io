@@ -1,12 +1,18 @@
 ---
 title: State recovery & lifecycle
+mdx:
+  format: mdx
 ---
+
+import { StateRecoveryDemo } from '@site/src/components/android-core/ActivityFragmentVisuals';
 
 # Phục hồi state và collect đúng lifecycle
 
 ## Chọn nơi lưu state
 
 ViewModel giữ dữ liệu qua configuration change, nhưng mất cùng process. Saved state giữ thông tin UI nhỏ khi hệ thống có thể khôi phục task. Dữ liệu cần giữ sau khi đóng task phải nằm trong storage hoặc backend.
+
+<StateRecoveryDemo />
 
 Ví dụ: lưu `productId` và query trong `SavedStateHandle`, nạp lại sản phẩm qua repository. Không lưu bitmap, cả danh sách phân trang hay object graph lớn vào Bundle. Khi dữ liệu server thay đổi, kiểm tra lại điều kiện nghiệp vụ thay vì tin cache cũ.
 

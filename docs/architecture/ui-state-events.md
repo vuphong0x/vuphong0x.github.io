@@ -1,7 +1,11 @@
 ---
 title: UDF, UI state và event delivery
 sidebar_position: 5
+mdx:
+  format: mdx
 ---
+
+import { UdfEventFlowDemo } from '@site/src/components/architecture/ArchitectureVisuals';
 
 # UDF, UI state và xử lý kết quả không bị mất
 
@@ -51,6 +55,8 @@ T4: UI STARTED → collector mới không có kết quả để dựng lại mà
 `extraBufferCapacity` không lưu hộ subscriber chưa tồn tại. Đổi replay sang 1 có thể đưa kết quả cho collector mới, nhưng cũng phải xét việc replay một navigation đã xử lý.
 
 Channel có semantics khác SharedFlow nhưng không tự cung cấp bảo đảm **side effect được xử lý đúng một lần**. Coroutine có thể nhận phần tử rồi bị cancel trước khi hoàn tất xử lý. Process death còn làm mất dữ liệu trong RAM.
+
+<UdfEventFlowDemo />
 
 Nguồn: [SharedFlow](https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-core/kotlinx.coroutines.flow/-shared-flow/).
 

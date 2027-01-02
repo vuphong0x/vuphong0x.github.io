@@ -1,0 +1,243 @@
+---
+sidebar_position: 0
+slug: /
+title: Trang chủ
+hide_title: true
+---
+
+import Link from '@docusaurus/Link';
+
+<div className="ak-home">
+  <section className="ak-home-hero">
+    <div className="ak-home-eyebrow">Android Knowledge Hub · Kotlin &amp; Android Production</div>
+    <h1>Sổ tay Android thực chiến từ nền tảng tới Senior</h1>
+    <p className="ak-home-lead">Tổng hợp kiến thức Kotlin, cơ chế vận hành Android, kiến trúc ứng dụng và bài toán phỏng vấn thực tế bằng tiếng Việt. Mỗi bài đều đi vào bản chất bên dưới, kèm minh họa hoạt ảnh tương tác, các bẫy hay gặp khi làm dự án và nguồn tài liệu chính thức.</p>
+    <div className="ak-home-actions">
+      <Link className="ak-btn ak-btn--primary" to="/learn">Bắt đầu lộ trình học</Link>
+      <Link className="ak-btn ak-btn--secondary" to="/interview/android-questions">36 câu hỏi phỏng vấn</Link>
+      <Link className="ak-btn ak-btn--secondary" to="/interview/banking-fintech">Banking &amp; Fintech</Link>
+      <Link className="ak-btn ak-btn--secondary" to="/quiz">Luyện 130 câu Quiz</Link>
+    </div>
+    <div className="ak-home-stats">
+      <div className="ak-home-stat">
+        <strong>52+ bài viết</strong>
+        <span>100% tiếng Việt, kèm dẫn chứng</span>
+      </div>
+      <div className="ak-home-stat">
+        <strong>25 minh họa tương tác</strong>
+        <span>Mô phỏng trực quan trên 18 bài lõi</span>
+      </div>
+      <div className="ak-home-stat">
+        <strong>130 câu Quiz</strong>
+        <span>100 Core + 30 Senior tình huống</span>
+      </div>
+      <div className="ak-home-stat">
+        <strong>Lộ trình 12 tháng</strong>
+        <span>Thực hành, rubric &amp; ôn giãn cách</span>
+      </div>
+    </div>
+  </section>
+
+  <section className="ak-home-pillars">
+    <div className="ak-card ak-card--accent">
+      <div>
+        <div className="ak-card-kicker">Trụ cột 1 · Tra cứu</div>
+        <Link className="ak-card-title" to="/foundation/kotlin/basics">Sổ tay kỹ thuật Android</Link>
+        <p className="ak-card-desc">Hệ thống hóa từ JVM bytecode của Kotlin, vòng đời Activity/Fragment, Coroutines/Flow đến Room, Compose, Performance và Security.</p>
+      </div>
+      <Link className="ak-card-cta" to="/category/foundation">Xem toàn bộ tài liệu →</Link>
+    </div>
+
+    <div className="ak-card ak-card--accent">
+      <div>
+        <div className="ak-card-kicker">Trụ cột 2 · Thực hành</div>
+        <Link className="ak-card-title" to="/learn">Lộ trình học tập 12 tháng</Link>
+        <p className="ak-card-desc">Theo dõi tiến độ học theo từng giai đoạn, ghi nhật ký thực hành, chấm kỹ năng theo rubric và ôn lại tự động theo lịch giãn cách.</p>
+      </div>
+      <Link className="ak-card-cta" to="/learn">Mở bảng điều khiển học tập →</Link>
+    </div>
+
+    <div className="ak-card ak-card--accent">
+      <div>
+        <div className="ak-card-kicker">Trụ cột 3 · Phỏng vấn</div>
+        <Link className="ak-card-title" to="/interview/android-questions">Phỏng vấn Senior &amp; Quiz</Link>
+        <p className="ak-card-desc">Bộ câu hỏi chuyên sâu theo tình huống, chuyên đề Banking/Fintech, bài toán System Design, Capstone chat offline và 130 câu Quiz.</p>
+      </div>
+      <Link className="ak-card-cta" to="/quiz">Vào luyện Quiz ngay →</Link>
+    </div>
+  </section>
+</div>
+
+## Bản đồ 9 nhóm kiến thức
+
+<div className="ak-home-grid">
+  <div className="ak-card">
+    <div>
+      <Link className="ak-card-title" to="/category/foundation">{'1. Foundation (Kotlin & OOP)'}</Link>
+      <p className="ak-card-desc">Ngôn ngữ Kotlin từ cú pháp cốt lõi đến Coroutines, Flow, Delegation và OOP trên JVM.</p>
+    </div>
+    <div className="ak-card-links">
+      <Link className="ak-pill" to="/foundation/kotlin/basics">Kotlin Basics</Link>
+      <Link className="ak-pill" to="/foundation/kotlin/coroutines">Coroutines</Link>
+      <Link className="ak-pill" to="/foundation/kotlin/flows">Flows</Link>
+      <Link className="ak-pill" to="/foundation/oop">OOP</Link>
+    </div>
+  </div>
+
+  <div className="ak-card">
+    <div>
+      <Link className="ak-card-title" to="/category/android-core">{'2. Android Core'}</Link>
+      <p className="ak-card-desc">Activity, Fragment, Lifecycle, Task/Launch Mode, Intent, Service, WorkManager và phục hồi state.</p>
+    </div>
+    <div className="ak-card-links">
+      <Link className="ak-pill" to="/android-core/activity-fragment">Activity &amp; Fragment</Link>
+      <Link className="ak-pill" to="/android-core/launch_mode">Launch Mode</Link>
+      <Link className="ak-pill" to="/android-core/state-recovery">State Recovery</Link>
+      <Link className="ak-pill" to="/android-core/background-work">Background Work</Link>
+    </div>
+  </div>
+
+  <div className="ak-card">
+    <div>
+      <Link className="ak-card-title" to="/category/architecture">{'3. Architecture'}</Link>
+      <p className="ak-card-desc">Tổ chức màn hình và ranh giới phụ thuộc: MVVM, MVI, UDF, Clean Architecture và Modularization.</p>
+    </div>
+    <div className="ak-card-links">
+      <Link className="ak-pill" to="/architecture/mvvm">MVVM</Link>
+      <Link className="ak-pill" to="/architecture/mvvm-vs-mvi">MVVM vs MVI</Link>
+      <Link className="ak-pill" to="/architecture/ui-state-events">UDF &amp; Event</Link>
+      <Link className="ak-pill" to="/architecture/modularization">Modularization</Link>
+    </div>
+  </div>
+
+  <div className="ak-card">
+    <div>
+      <Link className="ak-card-title" to="/category/ui">{'4. UI (Compose & XML)'}</Link>
+      <p className="ak-card-desc">State, effects, stability trong Jetpack Compose, Custom View (MeasureSpec/Canvas) và Navigation 2.8+.</p>
+    </div>
+    <div className="ak-card-links">
+      <Link className="ak-pill" to="/ui/jetpack-compose">Compose</Link>
+      <Link className="ak-pill" to="/ui/custom-view">Custom View</Link>
+      <Link className="ak-pill" to="/ui/navigation">Navigation</Link>
+      <Link className="ak-pill" to="/ui/xml">XML Views</Link>
+    </div>
+  </div>
+
+  <div className="ak-card">
+    <div>
+      <Link className="ak-card-title" to="/category/data-layer">{'5. Data Layer'}</Link>
+      <p className="ak-card-desc">Lưu trữ local, phân trang và đồng bộ: Room, DataStore, Paging 3, Retrofit auth 401 và Offline-first.</p>
+    </div>
+    <div className="ak-card-links">
+      <Link className="ak-pill" to="/data/room">Room</Link>
+      <Link className="ak-pill" to="/data/paging">Paging 3</Link>
+      <Link className="ak-pill" to="/data/retrofit">Retrofit</Link>
+      <Link className="ak-pill" to="/data/offline-first">Offline-first</Link>
+    </div>
+  </div>
+
+  <div className="ak-card">
+    <div>
+      <Link className="ak-card-title" to="/category/performance">{'6. Performance'}</Link>
+      <p className="ak-card-desc">Quản lý bộ nhớ ART/Native Bitmap, tối ưu Cold Startup, Baseline Profiles và đo đạc bằng Perfetto/Macrobenchmark.</p>
+    </div>
+    <div className="ak-card-links">
+      <Link className="ak-pill" to="/performance/memory">Memory &amp; ART</Link>
+      <Link className="ak-pill" to="/performance/startup">App Startup</Link>
+      <Link className="ak-pill" to="/performance/profiling">Profiling</Link>
+    </div>
+  </div>
+
+  <div className="ak-card">
+    <div>
+      <Link className="ak-card-title" to="/category/testing">{'7. Testing'}</Link>
+      <p className="ak-card-desc">Chiến lược test theo rủi ro: JUnit, Coroutines/StateFlow virtual time, MockK và Compose UI testing.</p>
+    </div>
+    <div className="ak-card-links">
+      <Link className="ak-pill" to="/testing/test-strategy">Test Strategy</Link>
+      <Link className="ak-pill" to="/testing/coroutines">Coroutines Test</Link>
+      <Link className="ak-pill" to="/testing/mockk">MockK</Link>
+      <Link className="ak-pill" to="/testing/ui-testing">UI Testing</Link>
+    </div>
+  </div>
+
+  <div className="ak-card">
+    <div>
+      <Link className="ak-card-title" to="/category/security--privacy">{'8. Security & Privacy'}</Link>
+      <p className="ak-card-desc">Threat model, Keystore/Tink, TLS/Pinning, phân quyền runtime Android 13-14+ và bảo vệ App Links/Intent.</p>
+    </div>
+    <div className="ak-card-links">
+      <Link className="ak-pill" to="/security/security-model">Security Model</Link>
+      <Link className="ak-pill" to="/security/permissions-components">Permissions &amp; Links</Link>
+    </div>
+  </div>
+
+  <div className="ak-card">
+    <div>
+      <Link className="ak-card-title" to="/category/real-world">{'9. Real World'}</Link>
+      <p className="ak-card-desc">Vận hành ứng dụng production: Crash/Analytics không lộ PII, CI/CD release gates và refactor legacy code.</p>
+    </div>
+    <div className="ak-card-links">
+      <Link className="ak-pill" to="/real-world/analytics">Observability</Link>
+      <Link className="ak-pill" to="/real-world/ci-cd">CI/CD</Link>
+      <Link className="ak-pill" to="/real-world/legacy-code">Legacy Code</Link>
+    </div>
+  </div>
+</div>
+
+## Trọng tâm Ôn phỏng vấn & Banking/Fintech
+
+<div className="ak-home-spotlight">
+  <div className="ak-card">
+    <div>
+      <div className="ak-card-kicker">36 câu hỏi chọn lọc</div>
+      <Link className="ak-card-title" to="/interview/android-questions">Câu hỏi phỏng vấn Android (Mid → Senior)</Link>
+      <p className="ak-card-desc">Phủ đủ 8 nhóm hay hỏi nhất: Context/Leak, Lifecycle/Launch Mode, Coroutines/Flow, UDF/Modularization, Compose/Custom View, Binder IPC, Room/Paging và ANR/FCM.</p>
+    </div>
+    <Link className="ak-card-cta" to="/interview/android-questions">Xem bộ 36 câu hỏi →</Link>
+  </div>
+
+  <div className="ak-card">
+    <div>
+      <div className="ak-card-kicker">Chuyên đề đặc thù</div>
+      <Link className="ak-card-title" to="/interview/banking-fintech">Phỏng vấn Android Banking &amp; Fintech</Link>
+      <p className="ak-card-desc">BiometricPrompt + CryptoObject, Play Integrity, chống Tapjacking/Accessibility, SSL Pinning, chống double-transfer khi timeout, Smart OTP (OCRA) và eKYC/NFC CCCD.</p>
+    </div>
+    <Link className="ak-card-cta" to="/interview/banking-fintech">Đọc chuyên đề Banking →</Link>
+  </div>
+
+  <div className="ak-card">
+    <div>
+      <div className="ak-card-kicker">Thiết kế hệ thống</div>
+      <Link className="ak-card-title" to="/interview/system-design">System Design &amp; Capstone thực hành</Link>
+      <p className="ak-card-desc">Đi từ yêu cầu đến failure case cho bài toán Chat offline, Feed ảnh có cache, Refactor legacy và bài tập lớn Capstone kèm rubric tự chấm.</p>
+    </div>
+    <div className="ak-card-links">
+      <Link className="ak-pill" to="/interview/system-design">System Design</Link>
+      <Link className="ak-pill" to="/interview/senior-capstone">Capstone Chat Offline</Link>
+    </div>
+  </div>
+
+  <div className="ak-card">
+    <div>
+      <div className="ak-card-kicker">Ôn tập có hệ thống</div>
+      <Link className="ak-card-title" to="/interview/senior-android">Lộ trình ôn 6 buổi &amp; Tra cứu theo câu hỏi</Link>
+      <p className="ak-card-desc">Sắp xếp thứ tự học gọn theo buổi, nối thẳng từ câu hỏi hay vướng sang đúng bài đọc sâu và kiểm tra lại bằng 130 câu trắc nghiệm.</p>
+    </div>
+    <div className="ak-card-links">
+      <Link className="ak-pill" to="/interview/senior-android">Lộ trình 6 buổi</Link>
+      <Link className="ak-pill" to="/interview/reading-guide">Đọc theo câu hỏi</Link>
+      <Link className="ak-pill" to="/quiz">Quiz 130 câu</Link>
+    </div>
+  </div>
+</div>
+
+## Bạn đang cần giải quyết vấn đề gì?
+
+| Tình huống hiện tại | Nên đọc ngay |
+| --- | --- |
+| Mới ôn lại nền tảng Kotlin & Android | [Kotlin Basics](./foundation/kotlin/basics.md), [OOP](./foundation/oop.md), [Activity & Fragment](./android-core/activity-fragment.md) |
+| Hay dính lỗi leak RAM, mất state sau Process Death hoặc mất event UI | [Context & Memory](./android-core/context-memory.md), [State Recovery](./android-core/state-recovery.md), [UDF & Event](./architecture/ui-state-events.md) |
+| Muốn nắm chắc Coroutines, Flow và tác vụ chạy nền | [Coroutines](./foundation/kotlin/coroutines.md), [Structured Concurrency](./foundation/kotlin/structured-concurrency.md), [Background Work](./android-core/background-work.md) |
+| Làm tính năng production (Offline-first, Auth 401, bảo mật) | [Offline-first](./data/offline-first.md), [Retrofit & Auth](./data/retrofit.md), [Security Model](./security/security-model.md) |
+| Sắp đi phỏng vấn Android Mid/Senior hoặc Ngân hàng | [36 câu hỏi Android](./interview/android-questions.md), [Banking & Fintech](./interview/banking-fintech.md), [System Design](./interview/system-design.md), [Quiz](/quiz) |

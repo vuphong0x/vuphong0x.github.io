@@ -1,7 +1,11 @@
 ---
 title: Custom View từ MeasureSpec đến accessibility
 sidebar_position: 4
+mdx:
+  format: mdx
 ---
+
+import { TouchDispatchAndMeasureDemo } from '@site/src/components/ui/UiVisuals';
 
 # Custom View: đo, vẽ, cập nhật và kiểm chứng
 
@@ -117,6 +121,12 @@ Trong ví dụ, progress đổi chỉ làm vùng fill rộng hơn trong kích th
 Gọi requestLayout liên tục trong animation dù kích thước không đổi có thể tạo công việc measure/layout thừa. Ngược lại, chỉ invalidate khi desired size đã đổi có thể khiến nội dung bị cắt. Chọn theo đầu vào nào thay đổi, không chọn theo thói quen.
 
 Không decode bitmap, gọi network hoặc query database trong draw. Chuẩn bị dữ liệu trước, decode ảnh theo kích thước hiển thị và cập nhật View qua main thread. Chuyển Canvas hiện tại sang IO không phải cách làm draw bất đồng bộ an toàn.
+
+### Cơ chế phân phối sự kiện chạm (Touch Event Dispatch)
+
+Mọi `MotionEvent` đi theo mô hình **chữ U** qua ba hàm: `dispatchTouchEvent()` (phân phối đi xuống), `onInterceptTouchEvent()` (chỉ có ở `ViewGroup`, cho phép cha chặn sự kiện như khi bắt đầu cuộn `ScrollView`/`RecyclerView`) và `onTouchEvent()` (xử lý; trả `false` sẽ đẩy ngược sự kiện lên cha). Nếu một View con không muốn cha chặn giữa chừng (ví dụ slider ngang trong `ViewPager2`), nó gọi `parent.requestDisallowInterceptTouchEvent(true)`.
+
+<TouchDispatchAndMeasureDemo />
 
 ## 5. Accessibility là một phần của behavior {#accessibility}
 

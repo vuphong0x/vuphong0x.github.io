@@ -9,55 +9,94 @@ Một link mở được Activity không chứng minh người gọi được qu
 
 ## 1. Runtime permission là quyết định của người dùng {#permissions}
 
-Chỉ xin quyền khi user thực hiện chức năng cần nó; ưu tiên API hệ thống như **Photo Picker** để không phải xin quyền đọc bộ nhớ/ảnh. Luôn kiểm tra quyền tại thời điểm thực thi thay vì cache cờ `hasPermission = true`, vì từ Android 11+ người dùng có thể chọn **one-time permission** ("Only this time") và hệ thống tự động thu hồi quyền (*auto-reset*) nếu app lâu không mở.
+Chỉ xin quyền đúng lúc người dùng kích hoạt chức năng cần nó; ưu tiên API hệ thống không cần quyền rộng như **Android Photo Picker** thay cho việc xin quyền đọc toàn bộ thư viện ảnh. Luôn kiểm tra quyền tại thời điểm thực thi thay vì cache cờ `hasPermission = true`, vì từ Android 11+ người dùng có thể cấp **one-time permission** ("Only this time") và hệ thống tự động thu hồi (*auto-reset*) nếu app lâu không mở.
 
-Các thay đổi quyền đáng chú ý từ Android 13 - 14+:
-- **Android 13 (API 33+):** Bắt buộc xin runtime permission `POST_NOTIFICATIONS` mới hiển thị được thông báo; tách `READ_EXTERNAL_STORAGE` thành `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_AUDIO`.
-- **Android 14 (API 34+):** Hỗ trợ cấp quyền chọn ảnh bán phần (`READ_MEDIA_VISUAL_USER_SELECTED` - "Select photos and videos"), nên app không được mặc định cấp quyền là đọc được cả thư viện.
+Các thay đổi quyền quan trọng từ Android 13 – 14+:
+- **Android 13 (API 33+):** Bắt buộc xin runtime permission `POST_NOTIFICATIONS` để hiển thị thông báo; tách `READ_EXTERNAL_STORAGE` thành `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_AUDIO`.
+- **Android 14 (API 34+):** Hỗ trợ chọn ảnh bán phần (`READ_MEDIA_VISUAL_USER_SELECTED` — "Select photos and videos"), nên app không được giả định cứ được cấp quyền là đọc được cả thư viện.
 
-```text
-User chọn chức năng
-  → Có quyền? Thực hiện nếu điều kiện khác cũng hợp lệ
-  → Chưa có quyền? Hiển thị rationale khi phù hợp
-  → Request qua Activity Result contract
-  → Granted: thử thực hiện và vẫn xử lý lỗi resource
-  → Denied: fallback, không request lặp vô hạn
+### Ưu tiên Photo Picker (không cần xin quyền storage)
+
+```kotlin
+// Đăng ký ở field hoặc trong onCreate() — không cần xin READ_MEDIA_IMAGES
+private val pickMedia = registerForActivityResult(
+    ActivityResultContracts.PickVisualMedia()
+) { uri ->
+    if (uri != null) uploadSelectedPhoto(uri)
+}
+
+fun onSelectAvatarClick() {
+    pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+}
 ```
 
-`shouldShowRequestPermissionRationale()` trả false không đủ để khẳng định user đã từ chối vĩnh viễn: lần đầu xin quyền cũng có thể false. UX cần biết ngữ cảnh, không tự động đẩy user vào Settings hoặc hỏi lại mỗi lần recompose. Chỉ hướng dẫn Settings khi thích hợp và user chủ động muốn tiếp tục chức năng.
+> **Lưu ý `shouldShowRequestPermissionRationale()`:** Trả `false` không đủ để kết luận người dùng đã chọn "Don't ask again" — lần đầu tiên xin quyền nó cũng trả `false`. Đừng tự động đẩy người dùng sang Settings ngay khi bị từ chối lần đầu hoặc hỏi lại vô hạn mỗi lần recompose.
 
-Nguồn: [Request runtime permissions](https://developer.android.com/training/permissions/requesting).
+Nguồn: [Request runtime permissions](https://developer.android.com/training/permissions/requesting), [Photo Picker](https://developer.android.com/training/data-storage/shared/photopicker).
 
 ## 2. Exported component và dữ liệu Intent {#components}
 
-Không export component nếu không có use case bên ngoài. Với component cần export, validate action, scheme/host/path, kiểu dữ liệu, kích thước input và điều kiện đăng nhập/authorization. Không tin extras chỉ vì chúng có tên do app định nghĩa.
+Không đặt `android:exported="true"` nếu không có use case gọi từ ngoài app. Với component bắt buộc phải export, luôn validate action, scheme/host/path, kiểu dữ liệu, kích thước input và quyền truy cập nghiệp vụ của account hiện tại. Không tin bất kỳ extra nào chỉ vì tên key do app tự đặt (vd: tuyệt đối không nhận `isAdmin=true` từ Intent).
 
-Ví dụ deep link `/document/123`: parser lấy document ID hợp lệ, repository/backend kiểm tra account có quyền đọc 123, UI xử lý not-found/forbidden. Không nhận một extra `isAdmin=true` rồi mở quyền quản trị.
+Ba lỗ hổng component hay bị chặn nhất khi audit bảo mật hoặc duyệt Play Store:
 
-Ba lỗi component phổ biến hay bị chặn khi review bảo mật hoặc Play Store scan:
-- **Intent Redirection:** Component `exported="true"` lấy một `Intent` lồng bên trong extra rồi gọi thẳng `startActivity(nestedIntent)`. App độc hại có thể mượn quyền app bạn để mở component `exported="false"` hoặc đọc file nội bộ.
-- **Dynamic BroadcastReceiver (Android 14 / API 34+):** Khi gọi `registerReceiver()` trong code, bắt buộc truyền `Context.RECEIVER_NOT_EXPORTED` cho broadcast nội bộ (chỉ dùng `RECEIVER_EXPORTED` nếu thực sự nhận broadcast từ app ngoài).
-- **Path Traversal khi đọc file từ URI/tham số ngoài:** Khi chia sẻ file, dùng `FileProvider` cấp quyền URI tối thiểu; khi mở file từ tên file/path nhận qua Intent, luôn kiểm tra `file.canonicalPath` nằm gọn trong thư mục cho phép.
+1. **Intent Redirection:** Component `exported="true"` lấy một `Intent` lồng trong extra rồi gọi thẳng `startActivity(nestedIntent)`. App độc hại có thể mượn quyền của app bạn để mở component `exported="false"` hoặc đọc file nội bộ qua `FLAG_GRANT_READ_URI_PERMISSION`.
+2. **Dynamic `BroadcastReceiver` (Android 14 / API 34+):** Khi gọi `registerReceiver()` trong code, bắt buộc chỉ định rõ **`ContextCompat.RECEIVER_NOT_EXPORTED`** cho broadcast nội bộ (chỉ dùng `RECEIVER_EXPORTED` nếu thực sự cần nhận từ app ngoài):
 
-## 3. App Links không thay authorization {#app-links}
+```kotlin
+ContextCompat.registerReceiver(
+    context,
+    syncReceiver,
+    IntentFilter(ACTION_SYNC_DONE),
+    ContextCompat.RECEIVER_NOT_EXPORTED,
+)
+```
 
-Verified App Links (`android:autoVerify="true"` kết hợp file `https://domain/.well-known/assetlinks.json` chứa package name và SHA-256 signing certificate) xác minh chủ sở hữu domain để mở thẳng app mà không hiện hộp chọn app. Ngược lại, custom scheme (`myapp://...`) có thể bị bất kỳ app nào khác đăng ký trùng để chặn link. Dù dùng loại nào, nội dung link vẫn là external input: validate và kiểm tra quyền tại nơi lấy hoặc thay đổi dữ liệu.
+3. **Path Traversal khi đọc file từ tham số/URI bên ngoài:** Khi chia sẻ file, dùng `FileProvider` cấp quyền URI tối thiểu; khi tạo đường dẫn từ tên file nhận qua Intent, luôn xác minh `canonicalPath` nằm gọn trong thư mục cho phép:
 
-Nếu link chứa URL để mở WebView, dùng allowlist host/scheme theo nhu cầu. Đừng chuyển thẳng query parameter vào `loadUrl` hoặc mở JavaScript bridge cho nội dung không tin cậy. Với OAuth/login trên mobile, dùng **Chrome Custom Tabs + PKCE + kiểm tra `state`** thay vì nhúng trang đăng nhập vào WebView hoặc tự chế callback token.
+```kotlin
+fun resolveSafeFile(baseDir: File, untrustedName: String): File {
+    val target = File(baseDir, untrustedName).canonicalFile
+    require(target.path.startsWith(baseDir.canonicalPath + File.separator)) {
+        "Blocked path traversal attempt"
+    }
+    return target
+}
+```
 
-Nguồn: [Android App Links](https://developer.android.com/training/app-links), [security best practices](https://developer.android.com/privacy-and-security/security-best-practices).
+## 3. App Links không thay thế Authorization {#app-links}
+
+- **Verified Android App Links** (`android:autoVerify="true"` kèm file `https://domain/.well-known/assetlinks.json` chứa package name và SHA-256 signing certificate) xác minh chủ sở hữu domain để mở thẳng app không cần hộp chọn.
+- **Custom Scheme** (`myapp://...`) dễ bị bất kỳ app nào khác khai báo trùng để chặn link (link hijacking).
+- Dù dùng App Links, nội dung link vẫn là **untrusted external input**: luôn validate ID và kiểm tra authorization của tài khoản hiện tại ở repository/backend.
+- Nếu mở link trong **WebView**, luôn dùng allowlist host/scheme và không mở JavaScript bridge cho trang không tin cậy. Với OAuth/Login, dùng **Chrome Custom Tabs + PKCE + kiểm tra `state`** thay vì nhúng trang đăng nhập vào WebView.
+
+```xml
+<activity
+    android:name=".DeepLinkActivity"
+    android:exported="true">
+    <intent-filter android:autoVerify="true">
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="https" android:host="app.example.com" android:pathPrefix="/document" />
+    </intent-filter>
+</activity>
+```
+
+Nguồn: [Android App Links](https://developer.android.com/training/app-links), [Security best practices](https://developer.android.com/privacy-and-security/security-best-practices).
 
 ## 4. Ma trận kiểm chứng
 
 | Tình huống | Kết quả cần chứng minh |
 | --- | --- |
-| Camera bị từ chối | Chức năng không cần camera vẫn dùng được |
-| Quyền bị thu hồi sau khi cấp | Không crash vì giả định “đã granted một lần” |
-| Link ID sai định dạng/rất dài | Từ chối có kiểm soát |
-| Link tới dữ liệu account khác | Authorization chặn, không chỉ giấu UI |
-| Component không dành cho bên ngoài | Không export ngoài ý muốn trong release manifest |
-| URL WebView ngoài allowlist | Không mở bridge/content với quyền của app |
+| Camera bị từ chối | Chức năng không cần camera vẫn hoạt động bình thường |
+| Quyền bị thu hồi sau khi cấp (one-time / Settings) | Không crash vì giả định "đã granted một lần" |
+| Link ID sai định dạng hoặc cực dài | Bị từ chối an toàn, không crash |
+| Link trỏ tới tài nguyên của account khác | Authorization chặn, không chỉ ẩn nút trên UI |
+| Component nội bộ trong release manifest | Không bị lộ `exported="true"` ngoài ý muốn |
+| URL WebView ngoài allowlist | Không mở JS bridge hoặc đính kèm token của app |
 
-**Bài tập:** thử mở cùng link khi logged-out, account A và account B; xoay màn hình lúc permission dialog đang mở; kiểm tra callback vẫn gắn đúng lifecycle và không lặp thao tác đặc quyền.
+**Bài tập:** thử mở cùng một deep link ở 3 trạng thái: chưa đăng nhập, account A và account B; xoay màn hình lúc hộp thoại xin quyền đang hiện; kiểm tra `ActivityResultLauncher` vẫn nhận đúng kết quả sau recreate.
 
-Đọc tiếp: [state recovery](../android-core/state-recovery.md), [security model](./security-model.md), [navigation](../ui/navigation.md).
+Đọc tiếp: [State recovery](../android-core/state-recovery.md) · [Security model](./security-model.md) · [Navigation](../ui/navigation.md).

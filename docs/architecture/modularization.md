@@ -1,6 +1,10 @@
 ---
 title: Modularization, DI và build performance
+mdx:
+  format: mdx
 ---
+
+import { ModularizationGraphDemo } from '@site/src/components/architecture/ArchitectureVisuals';
 
 # Module hóa theo boundary và bằng chứng
 
@@ -23,6 +27,8 @@ Một graph minh họa:
 - **Theo feature (`:feature:checkout`, `:feature:catalog`) kết hợp tách `:api` / `:impl`:** Ranh giới ownership rõ ràng, Gradle compile song song được các feature độc lập. Khi `:feature:checkout` chỉ phụ thuộc `:core:orders-api` (interface + model gọn) thay vì `:data:orders` (implementation), sửa logic bên trong `:data:orders` không làm compile lại `:feature:checkout` (tránh ABI ripple).
 
 Với logic không cần Android API/resource, cân nhắc Kotlin/JVM module để giảm overhead. Một feature không nhất thiết là dynamic feature; Play Feature Delivery cần cấu hình và yêu cầu riêng.
+
+<ModularizationGraphDemo />
 
 Nguồn: [Guide to modularization](https://developer.android.com/topic/modularization), [common patterns](https://developer.android.com/topic/modularization/patterns).
 

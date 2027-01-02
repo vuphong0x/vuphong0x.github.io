@@ -1,6 +1,10 @@
 ---
 title: Jetpack Compose
+mdx:
+  format: mdx
 ---
+
+import { ComposePhasesDemo } from '@site/src/components/ui/UiVisuals';
 
 # Jetpack Compose: state, effect và hiệu năng
 
@@ -129,6 +133,8 @@ Box(
         .graphicsLayer { alpha = fadeAlpha() },
 )
 ```
+
+<ComposePhasesDemo />
 
 Khi một danh sách giật, đo critical user journey trước: có thể bottleneck là decode ảnh, layout phức tạp, main thread bị I/O, RenderThread/GPU hoặc scheduling. Recomposition count giúp đặt giả thuyết, không chứng minh một frame đã lỡ deadline. Chỉ đổi dữ liệu/annotation sau khi thấy nơi chi phí xuất hiện trong trace.
 

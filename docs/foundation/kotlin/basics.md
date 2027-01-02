@@ -37,17 +37,23 @@ const val API_URL = "https://..."
 // const val time = System.currentTimeMillis() // Lỗi compile
 ```
 
-**Dưới góc nhìn Java Bytecode:** `const val` vẫn tạo ra một field `public static final` (để Java hoặc reflection đọc trực tiếp, không có getter), đồng thời compiler inline giá trị thẳng vào chỗ gọi lúc compile. Vì bị inline nên nếu thư viện đổi giá trị `const val` mà module gọi không biên dịch lại, nó vẫn giữ giá trị cũ. Còn `val` trong class sinh field `private final` kèm getter `getXxx()`, `val` ở top-level sinh `private static final` kèm `public static final getXxx()`, và `val` cục bộ trong hàm chỉ là biến local bình thường.
+**Dưới góc nhìn JVM bytecode (minh họa bằng mã Java dịch ngược tương đương):** `const val` vẫn tạo ra một field `public static final` (để Java hoặc reflection đọc trực tiếp, không có getter), đồng thời compiler inline giá trị thẳng vào chỗ gọi lúc compile. Vì bị inline nên nếu thư viện đổi giá trị `const val` mà module gọi không biên dịch lại, nó vẫn giữ giá trị cũ.
+
+Với `val` property, compiler **chỉ sinh backing field** khi nó có initializer/default getter hoặc custom getter có truy cập `field` (trong class là `private final` + `getXxx()`, ở top-level là `private static final` + `public static final getXxx()`). Nếu `val` chỉ có custom getter không dùng `field` (như `val now` ở trên), extension property, hay property trong `interface` thì **không sinh backing field nào** (chỉ sinh hàm getter); còn `val` cục bộ trong hàm là local variable bình thường, và delegated property (`by lazy`) sinh field delegate thay cho field giá trị.
 
 ```java
+// Mã Java dịch ngược tương đương từ JVM bytecode (không phải bytecode thô):
 // const val MAX_RETRY = 3
 public static final int MAX_RETRY = 3;
-// Chỗ gọi trong bytecode thay thẳng bằng hằng số:
+// Chỗ gọi trong bytecode thay thẳng bằng hằng số (vd: iconst_3 / bipush):
 int retry = 3;
 
-// val apiUrl = "https://..." (property)
+// val apiUrl = "https://..." (class property có backing field)
 private final String apiUrl = "https://...";
 public final String getApiUrl() { return this.apiUrl; }
+
+// val now get() = System.currentTimeMillis() (không có backing field)
+public final long getNow() { return System.currentTimeMillis(); }
 ```
 
 Tham khảo: [Properties & Compile-time constants](https://kotlinlang.org/docs/properties.html#compile-time-constants).
@@ -186,7 +192,7 @@ object AppConfig {
 }
 ```
 
-Trong Java Bytecode, compiler sinh `final class` có constructor `private` và trường `INSTANCE` khởi tạo trong khối `static`:
+Khi biên dịch sang JVM bytecode, mã Java dịch ngược tương đương là một `final class` có constructor `private` và trường `INSTANCE` khởi tạo trong khối `static`:
 
 ```java
 public final class AppConfig {
@@ -310,7 +316,7 @@ val nullStr: String? = null
 println(nullStr == "Hello") // false, không bị NPE
 ```
 
-Với số nguyên nullable (`Int?`), trên JVM nó bị boxing thành `java.lang.Integer`. JVM chỉ cache các số từ `-128` đến `127`, nên so sánh bằng `===` có thể ra kết quả bất ngờ:
+Với số nguyên nullable (`Int?`), trên JVM nó bị boxing thành `java.lang.Integer`. Theo chuẩn JLS, `Integer.valueOf()` bắt buộc cache **tối thiểu** khoảng `-128` đến `127` (cận trên có thể cao hơn tùy cấu hình JVM như `-XX:AutoBoxCacheMax`), nên so sánh bằng `===` trên số boxed có thể ra kết quả bất ngờ:
 
 ```kotlin
 val x: Int? = 100
@@ -341,11 +347,11 @@ val evens = listOf(1, 2, 3, 4).filter(::isEven)
 
 **Lambda không `inline` tạo object như thế nào?**
 
-Cần tách làm hai trường hợp:
-- **Non-capturing lambda** (không chạm tới biến cục bộ bên ngoài, như `{ it > 1 }`): không cấp phát object mới mỗi lần gọi. Kotlin tái sử dụng dạng singleton hoặc sinh qua **`invokedynamic` / `LambdaMetafactory`** (mặc định từ Kotlin 2.0.0 để giảm kích thước file binary/DEX).
-- **Capturing lambda** (dùng biến cục bộ từ scope ngoài): mỗi lần gọi phải tạo một object `FunctionN` mới mang theo biến đó; nếu capture `var`, compiler còn bọc biến trong một wrapper object (`Ref.IntRef`, `Ref.ObjectRef`...).
+Cần tách hai trường hợp ở mức biên dịch:
+- **Non-capturing lambda** (không chạm tới biến cục bộ ngoài hay `this` của class chứa nó, như `{ it > 1 }`): thường không cấp phát object mới mỗi lần gọi. Trên JVM, Kotlin tái sử dụng dạng singleton hoặc sinh qua **`invokedynamic` / `LambdaMetafactory`** (mặc định từ Kotlin 2.0.0 giúp giảm số class sinh ra trong JAR; lưu ý trên Android, D8/R8 sẽ desugar `invokedynamic` về synthetic lambda class và gộp class khi tối ưu DEX).
+- **Capturing lambda** (dùng biến cục bộ ngoài hoặc gọi member qua `this` của class): ở mức bytecode có cấp phát một object `FunctionN` mới mang theo trạng thái đã bắt; nếu capture `var`, compiler còn bọc biến trong wrapper (`Ref.IntRef`, `Ref.ObjectRef`...). Dù JIT/ART đôi khi có thể khử allocation lúc runtime bằng Escape Analysis, ta không thể phụ thuộc vào tối ưu đó trong hot loop.
 
-Chính vì vậy các hàm hay nằm trong vòng lặp như `forEach`, `filter`, `let` được gắn `inline` để bỏ chi phí tạo object này (xem [Inline Function](./inline_function.md)).
+Chính vì vậy các hàm hay nằm trong vòng lặp như `forEach`, `filter`, `let` được gắn `inline` để đảm bảo bỏ chi phí tạo object ngay từ lúc compile (xem [Inline Function](./inline_function.md)).
 
 Tham khảo: [Lambdas](https://kotlinlang.org/docs/lambdas.html), [Kotlin 2.0 `invokedynamic` lambdas](https://kotlinlang.org/docs/whatsnew20.html#generation-of-lambda-functions-using-invokedynamic).
 
@@ -369,7 +375,7 @@ mutable.add(4)
 println(readOnly) // [1, 2, 3, 4]
 ```
 
-Muốn chắc chắn không bị sửa ngầm từ ngoài, hãy copy bằng `.toList()` lúc trả ra hoặc dùng `kotlinx.collections.immutable`.
+Lưu ý: gọi `.toList()` chỉ tạo **defensive shallow copy** (tách khỏi tham chiếu `MutableList` gốc), chứ **chưa thực sự immutable**: trên JVM khi có từ 2 phần tử trở lên, `.toList()` vẫn trả về `ArrayList` (vẫn ép kiểu ngược sang `MutableList` hoặc sửa từ Java được), và phần tử bên trong nếu là object mutable vẫn bị sửa được. Muốn chặn sửa ở runtime dùng `Collections.unmodifiableList(...)`, còn muốn bất biến ở mức type contract (nhất là cho Jetpack Compose stability) dùng `kotlinx.collections.immutable` (`ImmutableList`) kết hợp với phần tử bất biến.
 
 ### Các phép biến đổi hay dùng
 
@@ -468,7 +474,7 @@ Tham khảo: [Delegation](https://kotlinlang.org/docs/delegation.html), [Delegat
 
 **Q: `List<T>` trong Kotlin có phải Immutable không?**
 
-Không. `List<T>` chỉ là read-only view, bên dưới vẫn có thể là một `MutableList<T>` và bị thay đổi qua tham chiếu khác. Muốn bất biến thật sự thì copy `.toList()` khi trả ra hoặc dùng `kotlinx.collections.immutable`.
+Không. `List<T>` chỉ là read-only view, bên dưới vẫn có thể là một `MutableList<T>` và bị thay đổi qua tham chiếu khác. Gọi `.toList()` chỉ tạo defensive shallow copy (runtime vẫn thường là `ArrayList`); muốn bất biến ở mức type contract thì dùng `kotlinx.collections.immutable` kết hợp với phần tử bất biến.
 
 **Q: `let` khác `apply` thế nào? Bẫy của `?.let { ... } ?: ...` là gì?**
 

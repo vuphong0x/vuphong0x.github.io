@@ -1,7 +1,11 @@
 ---
 title: Threat model, secrets và dữ liệu nhạy cảm
 sidebar_position: 1
+mdx:
+  format: mdx
 ---
+
+import { BiometricCryptoObjectDemo } from '@site/src/components/security/SecurityVisuals';
 
 # Bảo mật Android: thiết kế từ ranh giới tin cậy
 
@@ -60,6 +64,8 @@ Android Keystore quản lý cryptographic keys và có thể áp dụng ràng bu
 Thiết kế phải trả lời: restore backup sang thiết bị khác thì key còn dùng được không? Key trong Android Keystore (đặc biệt là hardware-backed) không rời khỏi thiết bị cũ, nên nếu file đã mã hóa bị kéo sang máy mới qua Auto Backup / Device-to-Device transfer thì app sẽ không giải mã được. Với Android 12+ (API 31+), hãy cấu hình `android:dataExtractionRules` (`<cloud-backup>` và `<device-transfer>`) để loại trừ file token/ciphertext cục bộ. Ngoài ra cần tính trường hợp user đổi khóa màn hình làm key bị vô hiệu (invalidated): khi giải mã lỗi, app nên hướng dẫn đăng nhập lại hay xử lý ra sao. Dữ liệu đã giải mã trong RAM vẫn cần được quản lý; Keystore không khiến mọi hành vi trong process trở nên đáng tin cậy.
 
 DataStore/Room không mặc định mã hóa dữ liệu. Lưu ý `androidx.security:security-crypto` (`EncryptedSharedPreferences`, `EncryptedFile`, `MasterKey`) đã bị Google deprecated từ bản 1.1.0; hướng thay thế hiện tại là dùng trực tiếp Android Keystore kết hợp Google Tink (ví dụ bọc qua custom `Serializer` của DataStore) tùy theo threat model.
+
+<BiometricCryptoObjectDemo />
 
 Nguồn: [Android Keystore](https://developer.android.com/privacy-and-security/keystore).
 

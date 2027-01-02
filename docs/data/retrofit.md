@@ -1,6 +1,10 @@
 ---
 title: Retrofit, lỗi mạng và authentication
+mdx:
+  format: mdx
 ---
+
+import { RetrofitAuth401Demo } from '@site/src/components/data/DataVisuals';
 
 # Networking: contract, lỗi và vòng đời session
 
@@ -70,6 +74,8 @@ Một refresh flow cần protocol rõ ràng:
 6. Phân biệt refresh credential bị từ chối vĩnh viễn với lỗi network tạm thời; không logout phá hủy dữ liệu user chỉ vì một timeout.
 
 Không cung cấp một `synchronized { refresh() }` như lời giải hoàn chỉnh: khóa có thể giảm refresh đồng thời nhưng không tự giải quyết retry loop, session race, executor starvation hoặc token rotation. Authenticator là callback đồng bộ; thiết kế đường refresh và storage theo yêu cầu API, không đọc DataStore bằng runBlocking trên main thread.
+
+<RetrofitAuth401Demo />
 
 Nguồn API: [OkHttp Authenticator](https://github.com/square/okhttp/blob/master/okhttp/src/commonJvmAndroid/kotlin/okhttp3/Authenticator.kt).
 
